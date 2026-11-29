@@ -40,7 +40,7 @@ function farLight(c, x, y, z, color, size) {
 function scatter(n, x0, x1, z0, z1, keep = () => true) { const out = []; let k = 0; while (out.length < n && k++ < n * 20) { const x = rnd(x0, x1), z = rnd(z0, z1); if (keep(x, z)) out.push([x, z]); } return out; }
 function still(c) { c.g.player.enabled = false; }
 // give a live cast member the look of the damned
-function taint(a, kind) { a.model.traverse(o => { if (o.isMesh && o.material) o.material = realMat(o.material, kind); }); return a; }
+function taint(a, kind) { a.root.updateMatrixWorld(true); a.model.traverse(o => { if (o.isMesh && o.material) o.material = realMat(o.material, kind, o.matrixWorld.getMaxScaleOnAxis()); }); return a; }
 const _f = new THREE.Vector3(), _d = new THREE.Vector3();
 // is this point inside the player's view?
 function seen(c, p, cone = 0.5) { const h = c.head(); c.e.headDir(_f); _f.y = 0; _f.normalize(); _d.set(p.x - h.x, 0, p.z - h.z); const l = _d.length(); return l < 0.6 || _f.dot(_d) / l > cone; }
@@ -53,7 +53,7 @@ function stalker(c, id, kind, { far = 18, near = 1.4, shrink = 0.7, wait = 1.4 }
     const x = h.x + Math.sin(ang) * d, z = h.z + Math.cos(ang) * d; a.place(x, z, 0, c.ground ? c.ground(x, z) : 0); a.faceTo(h.x, h.z); a.play('sad_pose', 0); a.visible = true; };
   c.onUpdate(dt => {
     if (!on || g.dying) return; const h = c.head(), dist = Math.hypot(a.pos.x - h.x, a.pos.z - h.z);
-    if (a.visible && seen(c, a.pos)) {
+    if (a.visible && seen(c, a.pos, 0.15)) {
       t = 0; a.faceTo(h.x, h.z);
       if (dist < near * 1.6 && !met) { met = true; a.play('idle', 0.2); c.sfx('sting1', a.head.x, a.head.y, a.head.z, { vol: 0.3 }); g.audio.breath(a.head, 0.5, 2); }
       return;
@@ -69,7 +69,7 @@ function crawler(c, a, { speed = 1.5, onCatch }) {
   let on = false, lock = 0;
   c.onUpdate(dt => {
     if (!on || c.g.dying) return; lock -= dt; const h = c.head(), dx = h.x - a.pos.x, dz = h.z - a.pos.z, dist = Math.hypot(dx, dz);
-    if (seen(c, a.pos, 0.35) || lock > 0) { a.play('idle', 0.15, 0.0001); a.faceTo(h.x, h.z); return; }
+    if (seen(c, a.pos, 0.2) || lock > 0) { a.play('idle', 0.15, 0.0001); a.faceTo(h.x, h.z); return; }
     const mv = Math.min(dist, speed * dt); a.pos.x += dx / dist * mv; a.pos.z += dz / dist * mv; a.pos.y = c.ground(a.pos.x, a.pos.z); a.faceTo(h.x, h.z); a.play('walk', 0.2, 1.2);
     if (dist < 1.1) { lock = 4; onCatch && onCatch(); }
   });
@@ -91,7 +91,7 @@ const dark = {
     const stand = scatter(220, -45, 45, -130, 40, path).map(([x, z]) => [x, 0, z, Math.atan2(x, z + 150) + rnd(-0.5, 0.5), rnd(0.92, 1.05)]);
     const close = stand.filter(([x, , z]) => Math.abs(x - 5 * Math.sin(z / 30)) < 9).slice(0, 28);
     crowdReal(c, close, { kind: 'shade' });
-    crowdReal(c, scatter(10, -9, 9, -110, 30, path).map(([x, z]) => [x, 0, z, rnd(0, 6.28), 1]), { kind: 'shade', clip: 'idle', t: 0.3, ids: ['dale', 'victim'] });
+    crowdReal(c, scatter(10, -9, 9, -110, 30, path).map(([x, z]) => [x, 0, z, rnd(0, 6.28), 1]), { kind: 'shade', clip: 'idle', t: 0.3, ids: ['dale', 'doll'] });
     crowd(c, stand.filter(s => !close.includes(s)), 'sad_pose', 0.5, 'shade');
     crowd(c, scatter(90, -40, 40, -130, 40, path).map(([x, z]) => [x, 0.12, z, rnd(0, 6.28), rnd(0.95, 1.05), rnd(-0.1, 0.1)]), 'idle', 0.3, 'shade', { lie: true });
     c.flags.near = stand.filter(([x, , z]) => Math.abs(x - 5 * Math.sin(z / 30)) < 7).map(([x, , z]) => [x, z]);
@@ -106,7 +106,7 @@ const dark = {
       // weeping, and teeth grinding, close by in the dark
       let gt = 3; c.onUpdate(dt => { gt -= dt; if (gt > 0) return; gt = rnd(1.5, 4); const h = c.head(), a = rnd(0, 6.28), d = rnd(2, 7); gnash(c, h.x + Math.cos(a) * d, h.y - 0.4, h.z + Math.sin(a) * d, rnd(0.1, 0.22)); });
       murmurs(c, c.flags.near.filter((_, i) => i % 3 === 0), 2.6);
-      const s1 = stalker(c, 'victim', 'shade'), s2 = stalker(c, 'mama', 'shade', { far: 24, wait: 2.2 });
+      const s1 = stalker(c, 'dale', 'shade'), s2 = stalker(c, 'mama', 'shade', { far: 24, wait: 2.2 });
       c.until(() => c.head().z < 28).then(() => s1.start()); c.until(() => c.head().z < -45).then(() => s2.start());
       await c.sleep(3);
       await verse(c, 'v_job');
@@ -210,7 +210,7 @@ const gehenna = {
       wormPts.push(...Array.from({ length: 8 }, () => [hx + rnd(-0.5, 0.5), H(hx, hz) + 0.85, hz + rnd(-0.5, 0.5)]));
       c.e.colliders.add(hx - 1.4, hz - 1.4, hx + 1.4, hz + 1.4, 'low');
     }
-    crowdReal(c, tops, { kind: 'burnt', clip: 'idle', t: 0.3, lie: true, ids: ['dale', 'victim'] });
+    crowdReal(c, tops, { kind: 'burnt', clip: 'idle', t: 0.3, lie: true, ids: ['dale', 'doll'] });
     crowdReal(c, tops2, { kind: 'raw', clip: 'idle', t: 0.3, lie: true, ids: ['mama', 'doll'] });
     crowd(c, heaps.filter((_, i) => i % 2), 'idle', 0.3, 'burnt', { lie: true });
     crowd(c, heaps.filter((_, i) => !(i % 2)), 'sad_pose', 0.5, 'raw', { lie: true });
@@ -234,7 +234,7 @@ const gehenna = {
       const v = actor(c, 'doll', MEANDER(-24) + 3, -24, -Math.PI / 2, 'idle'), m = actor(c, 'mama', MEANDER(-58) - 3.2, -58, Math.PI / 2, 'sad_pose');
       taint(m, 'raw');
       // one of the burnt gets up off a heap and comes after you
-      const top = c.flags.wake, cr = taint(actor(c, 'victim', top[0], top[1], 0, 'sad_pose'), 'burnt');
+      const top = c.flags.wake, cr = taint(actor(c, 'dale', top[0], top[1], 0, 'sad_pose'), 'burnt');
       const crawl = crawler(c, cr, { onCatch: () => {
         const h = c.head(); g.player.enabled = false; cr.faceTo(h.x, h.z); c.sfx('c_scream2', cr.head.x, cr.head.y, cr.head.z, { vol: 0.7, ref: 0.6 }); voice(g, 's_take', cr.head, 1.3);
         g.engine.setFade(0.75, 0x300000);
@@ -295,7 +295,7 @@ const lake = {
       await verse(c, 'v_book');
       c.objective('Go down to the shore.');
       // they see you coming, and they wade out of the fire toward you
-      const waders = [['mama', -5, -34], ['dale', 2, -30], ['victim', 7, -38], ['doll', -1, -42]].map(([id, x, z]) => { const a = taint(actor(c, id, x, z, 0, 'walk', 0), 'burnt'); a.pos.y = LY - 1.2; return a; });
+      const waders = [['mama', -5, -34], ['dale', 2, -30], ['dale', 7, -38], ['doll', -1, -42]].map(([id, x, z]) => { const a = taint(actor(c, id, x, z, 0, 'walk', 0), 'burnt'); a.pos.y = LY - 1.2; return a; });
       let grabbed = false;
       c.onUpdate(dt => {
         if (c.head().z > 18 || grabbed) return; const h = c.head();

@@ -203,6 +203,7 @@ export function flesh(kind = 'burnt') {
     shade: `float big = fbm(vP * 3.0); float crack = 0.0; diffuseColor.rgb = mix(vec3(0.02, 0.018, 0.017), vec3(0.07, 0.065, 0.06), big) * (0.6 + 0.8 * fbm(vP * 30.0));`,
     raw: `float big = fbm(vP * 4.0), crack = 0.0; diffuseColor.rgb = mix(vec3(0.16, 0.02, 0.015), vec3(0.32, 0.12, 0.09), big) * (0.6 + 0.7 * fbm(vP * 22.0));`,
   }[kind];
+  m.customProgramCacheKey = () => 'flesh-' + kind;
   m.onBeforeCompile = sh => {
     sh.uniforms.uT = { value: 0 }; m.userData.sh = sh;
     sh.vertexShader = 'uniform float uT;\nvarying vec3 vP;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
@@ -213,7 +214,7 @@ export function flesh(kind = 'burnt') {
     sh.fragmentShader = 'uniform float uT;\nvarying vec3 vP;\n' + NOISE + '\n' + sh.fragmentShader
       .replace('#include <color_fragment>', `#include <color_fragment>\n${col}`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-        totalEmissiveRadiance += vec3(1.0, 0.25, 0.03) * crack * (0.5 + 0.5 * sin(uT * 1.7 + vP.y * 5.0 + big * 9.0)) * 2.0;`);
+        totalEmissiveRadiance += vec3(1.0, 0.25, 0.03) * crack * (0.75 + 0.25 * sin(uT * 0.4 + big * 6.0)) * 1.6;`);
   };
   return m;
 }
@@ -279,39 +280,38 @@ export const fireRoar = (c, vol = 0.2) => noiseLoop(c, { type: 'lowpass', f: 260
 export const buzz = (c, vol = 0) => noiseLoop(c, { type: 'bandpass', f: 420, q: 6, vol, lfo: 23, depth: 90 });
 // teeth grinding in the dark: short dry gritty bursts
 export function gnash(c, x, y, z, vol = 0.25) {
-  const a = c.g.audio; if (!a.ctx) return; const ctx = a.ctx, at = a.t, dest = a._dest(new THREE.Vector3(x, y, z), 1.5);
-  for (let k = 0; k < 3 + (Math.random() * 4 | 0); k++) {
-    const s = ctx.createBufferSource(); s.buffer = a.noiseBuf; const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 2400 + Math.random() * 1800; f.Q.value = 3; const g = ctx.createGain();
-    const t0 = at + k * (0.09 + Math.random() * 0.06); g.gain.setValueAtTime(0.0001, t0); g.gain.linearRampToValueAtTime(vol, t0 + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.07);
-    s.connect(f); f.connect(g); g.connect(dest); s.start(t0, Math.random()); s.stop(t0 + 0.1);
-  }
+  c.sfx(['c_eat1', 'c_eat2', 'c_eat3', 'c_eat4', 'squish2', 'squish5'], x, y, z, { vol: vol * 1.6, ref: 1.2, rate: 0.55 + Math.random() * 0.15, dur: 0.9 });
 }
 export function rumble(c, x, y, z, vol = 0.5) { c.sfx(['d_roar1', 'd_roar2', 'd_roar3', 'd_monster1', 'd_monster4'], x, y, z, { vol, ref: 8, rate: 0.35 + Math.random() * 0.1 }); }
 
 // ---------------------------------------------------------------- the damned, up close: real scanned people, frozen and instanced
+export function layer(m) { if (m.transparent) { m.transparent = false; m.alphaTest = 0.5; m.depthWrite = true; } if (/hair|top|bottom|cloth|shirt|pant|eye|lash|brow/i.test(m.name || '')) { m.polygonOffset = true; m.polygonOffsetFactor = -1; m.polygonOffsetUnits = -4; } }
 const realMats = new Map();
-export function realMat(src, kind) {
-  const key = src.uuid + kind; if (realMats.has(key)) return realMats.get(key);
+// sc: metres per model unit (live skinned models are often in centimetres), so the burn pattern is always the same real size
+export function realMat(src, kind, sc = 1) {
+  const key = src.uuid + kind + sc.toFixed(4); if (realMats.has(key)) return realMats.get(key);
   const m = src.clone(); m.envMapIntensity = 0.2; m.roughness = 0.9; m.metalness = 0;
+  layer(m);
   const col = {
     shade: 'float l = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)); diffuseColor.rgb = vec3(l) * vec3(0.55, 0.5, 0.47) * (0.7 + 0.6 * fbm(vP * 12.0)); float crack = 0.0, big = 0.0;',
     burnt: 'float n = fbm(vP * 6.0), big = fbm(vP * 2.0 + 3.0); float crack = (1.0 - smoothstep(0.0, 0.025, abs(n - 0.5))) * smoothstep(0.45, 0.7, big); diffuseColor.rgb *= mix(vec3(0.06, 0.045, 0.04), vec3(0.55, 0.42, 0.38), smoothstep(0.35, 0.75, fbm(vP * 3.0 + 7.0)));',
     raw: 'float big = fbm(vP * 3.0), crack = 0.0; diffuseColor.rgb *= mix(vec3(0.5, 0.12, 0.1), vec3(0.9, 0.55, 0.5), big);',
   }[kind];
+  m.customProgramCacheKey = () => 'real-' + kind;
   m.onBeforeCompile = sh => {
-    sh.uniforms.uT = { value: 0 }; m.userData.sh = sh;
-    sh.vertexShader = 'uniform float uT;\nvarying vec3 vP;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
-      vP = position; float ph = float(gl_InstanceID) * 1.7;
-      transformed.x += sin(uT * 1.1 + position.y * 2.5 + ph) * 0.012 * position.y;`);
+    sh.uniforms.uT = { value: 0 }; sh.uniforms.uS = { value: sc }; m.userData.sh = sh;
+    sh.vertexShader = 'uniform float uT, uS;\nvarying vec3 vP;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+      vP = position * uS; float ph = float(gl_InstanceID) * 1.7;
+      transformed.x += sin(uT * 1.1 + vP.y * 2.5 + ph) * 0.012 * vP.y / uS;`);
     sh.fragmentShader = 'uniform float uT;\nvarying vec3 vP;\n' + NOISE + '\n' + sh.fragmentShader
       .replace('#include <map_fragment>', `#include <map_fragment>\n${col}`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-        totalEmissiveRadiance += vec3(1.0, 0.25, 0.03) * crack * (0.5 + 0.5 * sin(uT * 1.7 + vP.y * 5.0 + big * 9.0)) * 1.6;`);
+        totalEmissiveRadiance += vec3(1.0, 0.25, 0.03) * crack * (0.75 + 0.25 * sin(uT * 0.4 + big * 6.0)) * 1.2;`);
   };
   realMats.set(key, m); fleshMats['real' + realMats.size] = m; return m;
 }
 // list: [x, y, z, yaw, scale, tilt]. ids cycle through the cast. lie: on their backs.
-export function crowdReal(c, list, { ids = ['mama', 'dale', 'victim', 'doll'], clip = 'sad_pose', t = 0.5, kind = 'burnt', onGround = true, lie = false } = {}) {
+export function crowdReal(c, list, { ids = ['mama', 'dale', 'doll'], clip = 'sad_pose', t = 0.5, kind = 'burnt', onGround = true, lie = false } = {}) {
   ids.forEach((id, k) => {
     const L = list.filter((_, i) => i % ids.length === k); if (!L.length) return;
     for (const { geo, mat } of bakeActor(c.g, id, clip, t)) {

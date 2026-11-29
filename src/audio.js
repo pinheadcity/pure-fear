@@ -41,17 +41,17 @@ export class Audio {
     const px = e[12], py = e[13], pz = e[14];
     const fx = -e[8], fy = -e[9], fz = -e[10], ux = e[4], uy = e[5], uz = e[6];
     if (L.positionX) {
-      const t = this.t;
-      L.positionX.setValueAtTime(px, t); L.positionY.setValueAtTime(py, t); L.positionZ.setValueAtTime(pz, t);
-      L.forwardX.setValueAtTime(fx, t); L.forwardY.setValueAtTime(fy, t); L.forwardZ.setValueAtTime(fz, t);
-      L.upX.setValueAtTime(ux, t); L.upY.setValueAtTime(uy, t); L.upZ.setValueAtTime(uz, t);
+      L.positionX.value = px; L.positionY.value = py; L.positionZ.value = pz;
+      L.forwardX.value = fx; L.forwardY.value = fy; L.forwardZ.value = fz;
+      L.upX.value = ux; L.upY.value = uy; L.upZ.value = uz;
     } else { L.setPosition(px, py, pz); L.setOrientation(fx, fy, fz, ux, uy, uz); }
     this.listenerPos = [px, py, pz]; this.listenerFwd = [fx, fy, fz];
   }
   // destination: spatial panner at pos, or dry bus
   _dest(pos, ref = 1.2) {
     if (!pos) return this.dry;
-    const p = new PannerNode(this.ctx, { panningModel: 'HRTF', distanceModel: 'inverse', refDistance: ref, maxDistance: 60, rolloffFactor: 1.2 });
+    const L = this.listenerPos, near = !L || Math.hypot(pos.x - L[0], pos.y - L[1], pos.z - L[2]) < 6;
+    const p = new PannerNode(this.ctx, { panningModel: near ? 'HRTF' : 'equalpower', distanceModel: 'inverse', refDistance: ref, maxDistance: 60, rolloffFactor: 1.2 });
     p.positionX.value = pos.x; p.positionY.value = pos.y; p.positionZ.value = pos.z;
     p.connect(this.dry); return p;
   }
@@ -202,7 +202,7 @@ export class Audio {
   setDread(v) {
     if (!this.ctx) return; const t = this.t;
     this.lp.frequency.setTargetAtTime(18000 * Math.pow(0.03, v), t, 0.4);
-    this.tinG.gain.setTargetAtTime(v > 0.25 ? (v - 0.25) * 0.02 : 0, t, 0.8);
+    // (no tinnitus tone: a high whine reads as a game chime, not dread)
     this.subG.gain.setTargetAtTime(v * 0.35, t, 1.0);
   }
   // dry little clicks, like joints settling somewhere close
@@ -240,7 +240,10 @@ export class Audio {
     if (!this.ctx || !this.sampleFn) return null;
     if (Array.isArray(name)) name = name[(Math.random() * name.length) | 0];
     const buf = this.sampleFn(name); if (!buf) return null;
+    const vo = name.startsWith('vo_'); this.live = this.live || 0;
+    if (!vo && !loop && this.live >= 10) return null;
     const c = this.ctx, s = c.createBufferSource(), g = c.createGain();
+    if (!loop) { this.live++; s.onended = () => { this.live--; try { g.disconnect(); } catch (e) { } }; }
     s.buffer = buf; s.loop = loop; s.playbackRate.value = rate * (1 + (Math.random() - 0.5) * jitter);
     g.gain.value = vol; s.connect(g); g.connect(pos ? this._dest(pos, ref) : (dry ? this.master : this.dry));
     s.start(this.t, offset, dur); const h = { src: s, gain: g, stop: (f = 0.3) => { g.gain.setTargetAtTime(0, this.t, f / 3); try { s.stop(this.t + f); } catch (e) { } } };

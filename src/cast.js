@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { gltf, sound } from './assets.js';
 import { Retargeter } from './retarget.js';
+import { layer } from './hell.js';
 import { LINES } from './lines.js';
 
 // height in metres; own: name map to the model's own clips (otherwise Mixamo clips are retargeted)
@@ -18,7 +19,7 @@ export class Actor {
     const def = CAST[id]; this.g = game; this.id = id; this.def = def;
     const src = gltf(def.file);
     this.model = SkeletonUtils.clone(src.scene);
-    this.model.traverse(o => { if (o.isMesh) { o.frustumCulled = false; o.castShadow = true; o.userData.shared = true; if (o.material) o.material.envMapIntensity = 0.6; } });
+    this.model.traverse(o => { if (o.isMesh) { o.frustumCulled = false; o.castShadow = true; o.userData.shared = true; if (o.material) { o.material.envMapIntensity = 0.6; layer(o.material); } if (/hair/i.test((o.material && o.material.name) || '') || /hair/i.test(o.name)) o.visible = false; } });
     // scale to a real height, feet on the floor, centred
     this.model.updateMatrixWorld(true);
     let bb = new THREE.Box3().setFromObject(this.model); const h = bb.max.y - bb.min.y || 1;
@@ -86,7 +87,7 @@ export function bakeActor(game, id, clip = 'sad_pose', t = 0.5) {
   a.play(clip, 0); a.update(0.001); a.update(t); a.root.updateMatrixWorld(true);
   const parts = [], v = new THREE.Vector3(); let minY = 1e9;
   a.model.traverse(o => {
-    if (!o.isSkinnedMesh) return; const g = o.geometry, p = g.attributes.position, pos = new Float32Array(p.count * 3);
+    if (!o.isSkinnedMesh || !o.visible) return; const g = o.geometry, p = g.attributes.position, pos = new Float32Array(p.count * 3);
     for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); o.applyBoneTransform(i, v); v.applyMatrix4(o.matrixWorld); pos[i * 3] = v.x; pos[i * 3 + 1] = v.y; pos[i * 3 + 2] = v.z; if (v.y < minY) minY = v.y; }
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     if (g.attributes.uv) geo.setAttribute('uv', g.attributes.uv); if (g.index) geo.setIndex(g.index);
