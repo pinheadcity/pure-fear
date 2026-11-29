@@ -98,10 +98,10 @@ export function voice(game, id, pos, vol = 1.2) {
 // instanced by the dozen (the crowds of the damned). Returns [{ geo, mat }] with feet at y = 0, facing +z.
 const bakeCache = {};
 const ROLL = { mama: 1.3, dale: -1.15, doll: 0.95, victim: -1.4 };
-export function bakeActor(game, id, clip = 'sad_pose', t = 0.5) {
-  const key = id + clip + t; if (bakeCache[key]) return bakeCache[key];
+export function bakeActor(game, id, clip = 'sad_pose', t = 0.5, roll) {
+  const key = id + clip + t + (roll ?? ''); if (bakeCache[key]) return bakeCache[key];
   const a = new Actor(game, id, { scene: new THREE.Scene() }); a.root.rotation.y = 0;
-  a.deform({ stretch: 2.2, roll: ROLL[id] ?? 1.2, twitch: 0 });
+  a.deform({ stretch: 1.6 + Math.abs(roll ?? 1) * 0.6, roll: roll ?? ROLL[id] ?? 1.2, twitch: 0 });
   a.play(clip, 0); a.update(0.001); a.update(t); a.root.updateMatrixWorld(true);
   const parts = [], v = new THREE.Vector3(); let minY = 1e9;
   a.model.traverse(o => {

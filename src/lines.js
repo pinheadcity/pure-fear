@@ -11,6 +11,7 @@ export const LINES = {
   v_book: { who: 'REVELATION 20:15', color: N, text: 'And whosoever was not found written in the book of life was cast into the lake of fire.' },
   v_smoke: { who: 'REVELATION 14:11', color: N, text: 'And the smoke of their torment ascendeth up for ever and ever: and they have no rest day nor night.' },
   v_end: { who: 'JUDE 1:13', color: N, text: 'To whom is reserved the blackness of darkness for ever.' },
+  l_legion: { who: 'LEGION', color: '#c04030', text: 'My name is Legion: for we are many.' },
   r_rich: { who: 'THE RICH MAN', color: R, text: 'Father Abraham, have mercy on me! Send Lazarus, that he may dip the tip of his finger in water, and cool my tongue; for I am tormented in this flame.' },
   s_help: { who: 'A SOUL', color: S, text: 'Help me.' }, s_take: { who: 'A SOUL', color: S, text: 'Take me with you!' }, s_burn: { who: 'A SOUL', color: S, text: 'It burns. It always burns.' },
   s_sorry: { who: 'A SOUL', color: S, text: 'I\'m sorry. I\'m sorry. I\'m so sorry.' }, s_long: { who: 'A SOUL', color: S, text: 'How long has it been?' }, s_look: { who: 'A SOUL', color: S, text: 'Don\'t look at me.' },

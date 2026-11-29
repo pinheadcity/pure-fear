@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { Actor, voice } from './cast.js';
 import { SOULS } from './lines.js';
-import { crowdReal, realMat, rnd, fbm2, ridged, smooth, hellSky, terrain, rocks, pitWall, plume, fire, particles, lava, crowd, tickFlesh, chain, worms, swarm, wind, fireRoar, buzz, gnash, rumble } from './hell.js';
+import { legion, nephilim, locusts, crowdReal, realMat, rnd, fbm2, ridged, smooth, hellSky, terrain, rocks, pitWall, plume, fire, particles, lava, crowd, tickFlesh, chain, worms, swarm, wind, fireRoar, buzz, gnash, rumble } from './hell.js';
 import { textCanvas, canvasTex } from './textures.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -107,6 +107,7 @@ const dark = {
       let gt = 3; c.onUpdate(dt => { gt -= dt; if (gt > 0) return; gt = rnd(1.5, 4); const h = c.head(), a = rnd(0, 6.28), d = rnd(2, 7); gnash(c, h.x + Math.cos(a) * d, h.y - 0.4, h.z + Math.sin(a) * d, rnd(0.1, 0.22)); });
       murmurs(c, c.flags.near.filter((_, i) => i % 3 === 0), 2.6);
       const s1 = stalker(c, 'dale', 'corpse'), s2 = stalker(c, 'mama', 'corpse', { far: 24, wait: 2.2 });
+      const giants = nephilim(c, { n: 3 }); c.until(() => c.head().z < 34).then(() => giants.start());
       c.until(() => c.head().z < 28).then(() => s1.start()); c.until(() => c.head().z < -45).then(() => s2.start());
       await c.sleep(3);
       await verse(c, 'v_job');
@@ -154,6 +155,8 @@ const pit = {
     for (let i = 0; i < 40; i++) { const a = rnd(0, 6.28), r = PR + rnd(2, 12); if (Math.abs(Math.cos(a)) < 0.25 && Math.sin(a) > 0) continue; edge.push([PX + Math.cos(a) * r, 0, PZ + Math.sin(a) * r, Math.atan2(-Math.cos(a), -Math.sin(a)), rnd(0.92, 1.05)]); }
     crowdReal(c, edge.slice(0, 24), { kind: 'burnt' }); crowd(c, edge.slice(24), 'sad_pose', 0.5, 'burnt'); c.flags.edge = edge.map(([x, , z]) => [x, z]);
     c.swarm = swarm(c, PX, -12, PZ, { n: 2200, r: 30, h: 26 });
+    c.legion = legion(c, 6.5, 14);
+    c.locusts = locusts(c, PX, 4, PZ, 6);
   },
   stages: [
     { spawn: [0, 50, 0], obj: '', async run(c) {
@@ -162,6 +165,12 @@ const pit = {
       g.player.floorCheck = (x, z) => Math.hypot(x - PX, z - PZ) > PR - 0.4;
       let rt = 8; c.onUpdate(dt => { rt -= dt; if (rt <= 0) { rt = rnd(10, 20); rumble(c, PX, -30, PZ, 0.5); } });
       murmurs(c, c.flags.edge.filter((_, i) => i % 4 === 0), 2.4);
+      // Legion: the many voices, and the name
+      const L = c.legion; let lt = 2, named = false;
+      c.onUpdate(dt => { lt -= dt; const h = c.head(), d = Math.hypot(h.x - L.pos.x, h.z - L.pos.z);
+        if (lt <= 0 && d < 30) { lt = rnd(1.5, 3.5); for (let k = 0; k < 3; k++) c.sfx(pick(['moan1', 'moan2', 'moan3', 'moan4', 'moan5', 'c_hurt3', 'c_hurt5']), L.pos.x, 1.6, L.pos.z, { vol: 0.35, ref: 3, rate: 0.55 + k * 0.15 }); }
+        if (!named && d < 9) { named = true; const p = L.head(); [1, 0.93, 0.86].forEach((r, k) => g.after(k * 0.07, () => g.audio.play('vo_l_legion', p, { vol: 1.1, ref: 3, rate: r, jitter: 0 }))); g.hud.sub('LEGION:  My name is Legion: for we are many.', 6, '#c04030'); }
+      });
       await c.sleep(3);
       c.objective('Go to the edge of the pit.');
       await c.until(() => c.head().z < 34);
@@ -169,6 +178,7 @@ const pit = {
       await c.until(() => Math.hypot(c.head().x - PX, c.head().z - PZ) < PR + 6);
       // something comes up out of the smoke
       still(c); rumble(c, PX, -20, PZ, 0.8);
+      let lk = 0; c.onUpdate(dt => { lk = Math.min(1, lk + dt * 0.15); c.locusts.set(lk); c.locusts.close(Math.max(0, lk - 0.5) * 1.6); });
       for (let k = 0; k <= 60; k++) { c.swarm.set(k / 60); if (bz) bz.gain.value = 0.3 * k / 60; await c.sleep(0.08); }
       // they come up over the edge and around you
       const sw = c.swarm.mesh.position, from = sw.clone(); let u = 0;

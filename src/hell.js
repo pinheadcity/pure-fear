@@ -187,6 +187,35 @@ export function bakePose(clip = 'sad_pose', t = 0.5) {
 }
 export const clipLen = name => gltf('XbotLow')?.animations.find(a => a.name === name)?.duration || 1;
 const fleshMats = {};
+// ---- every figure its own body: seeded from where it stands, so no two are alike
+const HS = 'float hs(float n){ return fract(sin(n) * 43758.5453); }\n';
+const VARIETY = `
+  #ifdef USE_INSTANCING
+    float fid = dot(instanceMatrix[3].xyz, vec3(12.9898, 78.233, 37.719));
+  #else
+    float fid = dot(modelMatrix[3].xyz, vec3(12.9898, 78.233, 37.719));
+  #endif
+  vI = fid;
+  if (uV > 0.5) {
+    float r1 = hs(fid * 1.13 + 0.1), r2 = hs(fid * 2.71 + 1.3), r3 = hs(fid * 3.17 + 2.9), r4 = hs(fid * 5.03 + 4.1), r5 = hs(fid * 7.39 + 5.7);
+    float y = vP.y; vec3 q = transformed;
+    float body = smoothstep(0.5, 1.0, y) * (1.0 - smoothstep(1.35, 1.65, y));
+    q.xz *= mix(1.0, mix(0.55, 1.3, r1 * r1), body);                       // starved .. swollen
+    float bend = smoothstep(0.8, 1.9, y) * mix(-0.45, 1.0, r2);              // arched back .. folded double
+    q.z += bend * (y - 0.8); q.y -= abs(bend) * (y - 0.8) * 0.4;
+    float tw = step(0.5, r4) * mix(-1.4, 1.4, r3) * smoothstep(0.7, 1.6, y);   // wrung like a rag
+    float cs = cos(tw), sn = sin(tw); q.xz = mat2(cs, -sn, sn, cs) * q.xz;
+    q.y *= mix(0.88, 1.32, r5);                                             // stunted .. towering
+    transformed = q;
+  }`;
+const HOLES = `
+  if (uV > 0.5) {
+    float hn = fbm(vP * 2.4 + vec3(fract(vI * 0.013) * 50.0));
+    float holes = step(0.45, hs(vI * 9.1));
+    if (holes > 0.5 && hn > 0.66) discard;                                  // burned right through
+    crack = max(crack, holes * smoothstep(0.58, 0.66, hn));
+    diffuseColor.rgb *= mix(vec3(0.7, 0.66, 0.64), vec3(1.25, 1.05, 0.95), hs(vI * 4.3));
+  }`;
 const NOISE = `
 float h3(vec3 p){ p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
 float vn(vec3 x){ vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
@@ -196,7 +225,7 @@ float fbm(vec3 p){ return 0.5 * vn(p) + 0.25 * vn(p * 2.03) + 0.125 * vn(p * 4.0
 // 'burnt': charred skin split by glowing cracks. 'shade': nearly black, dust-grey. 'raw': flayed, wet.
 export function flesh(kind = 'burnt') {
   if (fleshMats[kind]) return fleshMats[kind];
-  const m = fleshMats[kind] = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: kind === 'raw' ? 0.45 : 0.95, envMapIntensity: 0.25 });
+  const m = fleshMats[kind] = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: kind === 'raw' ? 0.45 : 0.95, envMapIntensity: 0.25, side: THREE.DoubleSide });
   const col = {
     burnt: `float n = fbm(vP * 7.0), big = fbm(vP * 2.0 + 3.0); float crack = 1.0 - smoothstep(0.0, 0.03, abs(n - 0.5));
       diffuseColor.rgb = mix(vec3(0.012, 0.009, 0.008), vec3(0.09, 0.04, 0.03), smoothstep(0.4, 0.8, big)) * (0.5 + fbm(vP * 25.0));`,
@@ -205,14 +234,14 @@ export function flesh(kind = 'burnt') {
   }[kind];
   m.customProgramCacheKey = () => 'flesh-' + kind;
   m.onBeforeCompile = sh => {
-    sh.uniforms.uT = { value: 0 }; m.userData.sh = sh;
-    sh.vertexShader = 'uniform float uT;\nvarying vec3 vP;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
-      vP = position;
-      float ph = float(gl_InstanceID) * 1.7;
+    sh.uniforms.uT = { value: 0 }; sh.uniforms.uV = { value: 1 }; m.userData.sh = sh;
+    sh.vertexShader = 'uniform float uT, uV;\nvarying vec3 vP; varying float vI;\n' + HS + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+      vP = position; ${VARIETY}
+      float ph = fid;
       transformed.x += sin(uT * 1.3 + position.y * 3.0 + ph) * ${kind === 'shade' ? '0.012' : '0.03'} * position.y;
       transformed.z += cos(uT * 1.1 + position.y * 2.0 + ph) * 0.02 * position.y;`);
-    sh.fragmentShader = 'uniform float uT;\nvarying vec3 vP;\n' + NOISE + '\n' + sh.fragmentShader
-      .replace('#include <color_fragment>', `#include <color_fragment>\n${col}`)
+    sh.fragmentShader = 'uniform float uT, uV;\nvarying vec3 vP; varying float vI;\n' + HS + NOISE + '\n' + sh.fragmentShader
+      .replace('#include <color_fragment>', `#include <color_fragment>\n${col}\n${HOLES}`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         totalEmissiveRadiance += vec3(1.0, 0.25, 0.03) * crack * (0.75 + 0.25 * sin(uT * 0.4 + big * 6.0)) * 1.6;`);
   };
@@ -291,34 +320,129 @@ const realMats = new Map();
 export function realMat(src, kind, sc = 1) {
   const key = src.uuid + kind + sc.toFixed(4); if (realMats.has(key)) return realMats.get(key);
   const m = src.clone(); m.envMapIntensity = 0.2; m.roughness = 0.9; m.metalness = 0;
-  layer(m);
+  layer(m); if (sc === 1) m.side = THREE.DoubleSide;
   const col = {
     shade: 'float l = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)); diffuseColor.rgb = vec3(l) * vec3(0.55, 0.5, 0.47) * (0.7 + 0.6 * fbm(vP * 12.0)); float crack = 0.0, big = 0.0;',
     corpse: 'float l = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)); float big = fbm(vP * 2.5), crack = 0.0; float vein = (1.0 - smoothstep(0.0, 0.009, abs(fbm(vP * 9.0) - 0.5))) * 0.8 + (1.0 - smoothstep(0.0, 0.006, abs(fbm(vP * 23.0 + 4.0) - 0.5))) * 0.4; diffuseColor.rgb = (vec3(0.30, 0.33, 0.29) + l * vec3(0.25, 0.22, 0.2)) * (0.65 + 0.5 * fbm(vP * 20.0)) * (1.0 - vein * 0.6) * mix(0.6, 1.0, big);',
     burnt: 'float n = fbm(vP * 6.0), big = fbm(vP * 2.0 + 3.0); float crack = (1.0 - smoothstep(0.0, 0.025, abs(n - 0.5))) * smoothstep(0.45, 0.7, big); diffuseColor.rgb *= mix(vec3(0.06, 0.045, 0.04), vec3(0.55, 0.42, 0.38), smoothstep(0.35, 0.75, fbm(vP * 3.0 + 7.0)));',
     raw: 'float big = fbm(vP * 3.0), crack = 0.0; diffuseColor.rgb *= mix(vec3(0.5, 0.12, 0.1), vec3(0.9, 0.55, 0.5), big);',
   }[kind];
-  m.customProgramCacheKey = () => 'real-' + kind;
+  m.customProgramCacheKey = () => 'real-' + kind + (sc === 1 ? '-v' : '');
   m.onBeforeCompile = sh => {
-    sh.uniforms.uT = { value: 0 }; sh.uniforms.uS = { value: sc }; m.userData.sh = sh;
-    sh.vertexShader = 'uniform float uT, uS;\nvarying vec3 vP;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
-      vP = position * uS; float ph = float(gl_InstanceID) * 1.7;
+    sh.uniforms.uT = { value: 0 }; sh.uniforms.uS = { value: sc }; sh.uniforms.uV = { value: sc === 1 ? 1 : 0 }; m.userData.sh = sh;
+    sh.vertexShader = 'uniform float uT, uS, uV;\nvarying vec3 vP; varying float vI;\n' + HS + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+      vP = position * uS; ${VARIETY}
+      float ph = fid;
       transformed.x += sin(uT * 1.1 + vP.y * 2.5 + ph) * 0.012 * vP.y / uS;`);
-    sh.fragmentShader = 'uniform float uT;\nvarying vec3 vP;\n' + NOISE + '\n' + sh.fragmentShader
-      .replace('#include <map_fragment>', `#include <map_fragment>\n${col}`)
+    sh.fragmentShader = 'uniform float uT, uV;\nvarying vec3 vP; varying float vI;\n' + HS + NOISE + '\n' + sh.fragmentShader
+      .replace('#include <map_fragment>', `#include <map_fragment>\n${col}\n${HOLES}`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         totalEmissiveRadiance += vec3(1.0, 0.25, 0.03) * crack * (0.75 + 0.25 * sin(uT * 0.4 + big * 6.0)) * 1.2;`);
   };
   realMats.set(key, m); fleshMats['real' + realMats.size] = m; return m;
 }
 // list: [x, y, z, yaw, scale, tilt]. ids cycle through the cast. lie: on their backs.
-export function crowdReal(c, list, { ids = ['mama', 'dale', 'doll'], clip = 'sad_pose', t = 0.5, kind = 'burnt', onGround = true, lie = false } = {}) {
-  ids.forEach((id, k) => {
-    const L = list.filter((_, i) => i % ids.length === k); if (!L.length) return;
-    for (const { geo, mat } of bakeActor(c.g, id, clip, t)) {
+export const POSES = [['sad_pose', 0.5], ['idle', 0.3], ['idle', 1.4], ['sneak_pose', 0.5], ['agree', 0.7], ['headShake', 0.5], ['walk', 0.15], ['walk', 0.55]];
+export function crowdReal(c, list, { ids = ['mama', 'dale', 'doll'], clip, t = 0.5, poses = clip ? [[clip, t]] : POSES, kind = 'burnt', onGround = true, lie = false } = {}) {
+  const groups = new Map();
+  list.forEach((it, i) => { const id = ids[i % ids.length], pi = Math.floor(i / ids.length + i * 0.37) % poses.length, key = id + '|' + pi; if (!groups.has(key)) groups.set(key, { id, pose: poses[pi], pi, L: [] }); groups.get(key).L.push(it); });
+  for (const { id, pose, pi, L } of groups.values()) {
+    const roll = (pi % 2 ? -1 : 1) * [0.35, 1.5, 0.9, 1.25, 0.6, 1.1, 1.4, 0.8][pi % 8];
+    for (const { geo, mat } of bakeActor(c.g, id, pose[0], pose[1], roll)) {
       const im = new THREE.InstancedMesh(geo, realMat(mat, kind), L.length);
       L.forEach(([x, y, z, r, s = 1, tilt = 0], i) => { const gy = onGround && c.ground ? c.ground(x, z) : 0; _o.position.set(x, gy + y, z); _o.rotation.set(lie ? -Math.PI / 2 + tilt : tilt, r, 0, lie ? 'YXZ' : 'XYZ'); _o.scale.setScalar(s); _o.updateMatrix(); im.setMatrixAt(i, _o.matrix); });
       im.userData.shared = true; im.frustumCulled = false; im.receiveShadow = true; c.add(im);
     }
+  }
+}
+
+// ================================================================ DEMONS (original; drawn from Scripture)
+function bodyMesh(c, id, clip, t, roll, kind) { const g = new THREE.Group(); for (const { geo, mat } of bakeActor(c.g, id, clip, t, roll)) { const m = new THREE.Mesh(geo, realMat(mat, kind)); m.userData.shared = true; m.frustumCulled = false; g.add(m); } return g; }
+
+// LEGION — "My name is Legion: for we are many" (Mark 5:9). The damned fused into one body that turns to face you.
+export function legion(c, x, z, { kind = 'corpse', scale = 1.35 } = {}) {
+  const root = new THREE.Group(), gy = c.ground ? c.ground(x, z) : 0; root.position.set(x, gy, z); c.add(root); c.e.colliders.add(x - 1.3, z - 1.3, x + 1.3, z + 1.3);
+  const core = bodyMesh(c, 'dale', 'idle', 0.3, 0.4, kind); core.scale.set(1.25 * scale, 1.1 * scale, 1.25 * scale); root.add(core);
+  const limbs = [];
+  const spec = [['mama', 'sad_pose', 0.5, 1.2], ['doll', 'agree', 0.7, -1.4], ['dale', 'sneak_pose', 0.5, 0.9], ['mama', 'headShake', 0.5, -1.1], ['doll', 'idle', 1.4, 1.5], ['dale', 'walk', 0.55, -0.7], ['mama', 'idle', 0.3, 0.6], ['dale', 'agree', 0.7, 1.3], ['doll', 'sneak_pose', 0.5, -0.9], ['mama', 'walk', 0.15, 0.8]];
+  spec.forEach(([id, clip, t, roll], i) => {
+    const pivot = new THREE.Group(); pivot.position.set(0, (1.0 + (i % 3) * 0.18) * scale, 0); root.add(pivot);
+    const b = bodyMesh(c, id, clip, t, roll, kind); b.rotation.z = Math.PI; b.position.y = 0.35 * scale; b.scale.setScalar(scale * (0.8 + (i % 4) * 0.07)); pivot.add(b);
+    const a = i / spec.length * Math.PI * 2; pivot.position.y = (0.9 + (i % 4) * 0.28) * scale; pivot.rotation.set(-(1.9 + (i % 3) * 0.35), a, 0, 'YXZ');
+    limbs.push({ pivot, base: pivot.rotation.clone(), ph: i * 1.7, sp: 0.6 + (i % 3) * 0.35 });
   });
+  let yaw = 0; const tmp = new THREE.Vector3();
+  c.onUpdate(dt => {
+    const h = c.head(); const want = Math.atan2(h.x - root.position.x, h.z - root.position.z); let d = want - yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); yaw += d * Math.min(1, dt * 0.6); root.rotation.y = yaw;
+    for (const l of limbs) { const w = Math.sin(c.timeT * l.sp + l.ph), j = Math.sin(c.timeT * 9 + l.ph) > 0.97 ? 0.15 : 0; l.pivot.rotation.x = l.base.x + w * 0.22 + j; l.pivot.rotation.z = l.base.z + Math.cos(c.timeT * l.sp * 0.8 + l.ph) * 0.18; }
+    core.rotation.y = Math.sin(c.timeT * 0.5) * 0.25;
+  });
+  return { root, get pos() { return root.position; }, head: () => tmp.set(root.position.x, root.position.y + 1.8 * scale, root.position.z) };
+}
+
+// THE NEPHILIM — "There were giants in the earth in those days" (Genesis 6:4). Starved giants that stand
+// at the edge of sight, facing you. Never where you last saw them.
+export function nephilim(c, { n = 2, near = 26, far = [38, 60], kind = 'corpse' } = {}) {
+  const gs = [];
+  for (let i = 0; i < n; i++) {
+    const b = bodyMesh(c, i % 2 ? 'mama' : 'dale', i % 2 ? 'sad_pose' : 'idle', i % 2 ? 0.5 : 0.3, i % 2 ? 1.45 : -1.3, kind);
+    b.scale.set(0.95, 2.7, 0.95); c.add(b); b.visible = false; gs.push({ b, t: 99, seen: 0 });
+  }
+  const f = new THREE.Vector3(), d = new THREE.Vector3();
+  const put = g => { const h = c.head(); c.e.headDir(f); f.y = 0; f.normalize(); const a = Math.atan2(f.x, f.z) + (Math.random() - 0.5) * 1.9, r = far[0] + Math.random() * (far[1] - far[0]);
+    const x = h.x + Math.sin(a) * r, z = h.z + Math.cos(a) * r; g.b.position.set(x, (c.ground ? c.ground(x, z) : 0) - 0.3, z); g.b.visible = true; g.t = 0; };
+  let on = false;
+  c.onUpdate(dt => {
+    if (!on) return; const h = c.head(); c.e.headDir(f); f.y = 0; f.normalize();
+    for (const g of gs) {
+      const p = g.b.position; d.set(p.x - h.x, 0, p.z - h.z); const l = d.length(), vis = g.b.visible && f.dot(d) / l > 0.2;
+      g.b.rotation.y = Math.atan2(h.x - p.x, h.z - p.z);
+      if (vis) g.t = 0; else g.t += dt;
+      if (!g.b.visible ? g.t > 3 : (l < near && !vis) || g.t > 9) put(g);
+      if (vis && l < near) { g.b.visible = false; g.t = 0; } // look straight at one up close and it is not there
+    }
+  });
+  return { start() { on = true; gs.forEach(put); } };
+}
+
+// THE LOCUSTS OF THE ABYSS (Revelation 9:7-10): "their faces were as the faces of men... on their heads were as it
+// were crowns like gold... they had wings... and they had tails like unto scorpions, and there were stings in their tails."
+let wingTex = null;
+function wing() {
+  if (wingTex) return wingTex; const { c: cv, g } = textCanvas(256, 128);
+  const gr = g.createLinearGradient(0, 64, 256, 64); gr.addColorStop(0, 'rgba(60,40,30,0.85)'); gr.addColorStop(1, 'rgba(90,60,40,0.35)'); g.fillStyle = gr;
+  g.beginPath(); g.moveTo(0, 54); g.bezierCurveTo(70, 0, 200, 10, 256, 40); g.bezierCurveTo(200, 90, 90, 128, 0, 74); g.closePath(); g.fill();
+  g.strokeStyle = 'rgba(25,15,10,0.9)'; g.lineWidth = 2; for (let i = 0; i < 9; i++) { g.beginPath(); g.moveTo(0, 64); g.quadraticCurveTo(80 + i * 10, 20 + i * 9, 250, 20 + i * 9); g.stroke(); }
+  for (let i = 0; i < 40; i++) { g.beginPath(); const x = 30 + Math.random() * 200; g.moveTo(x, 20 + Math.random() * 30); g.lineTo(x + 10, 60 + Math.random() * 40); g.stroke(); }
+  return wingTex = canvasTex(cv);
+}
+export function locustDemon(c) {
+  const root = new THREE.Group(); c.add(root);
+  const body = bodyMesh(c, 'dale', 'sneak_pose', 0.5, -0.6, 'burnt'); body.rotation.x = Math.PI / 2; body.position.set(0, 0.35, -0.9); root.add(body);
+  const wm = new THREE.MeshStandardMaterial({ map: wing(), transparent: true, side: THREE.DoubleSide, depthWrite: false, roughness: 0.6, emissive: 0x200800 });
+  const wings = [-1, 1].map(sd => { const p = new THREE.Group(); p.position.set(sd * 0.15, 0.55, 0.25); const w = new THREE.Mesh(new THREE.PlaneGeometry(1.9, 0.9), wm); w.rotation.x = -Math.PI / 2; w.position.x = sd * 0.95; if (sd < 0) w.scale.x = -1; p.add(w); root.add(p); return p; });
+  const crown = new THREE.Mesh(new THREE.TorusGeometry(0.12, 0.025, 6, 12), new THREE.MeshStandardMaterial({ color: 0xc8a040, metalness: 1, roughness: 0.3, emissive: 0x302000 }));
+  crown.position.set(0, 0.45, 0.95); crown.rotation.x = 0.3; root.add(crown);
+  // the scorpion tail: segments curling up over the back
+  const tm = new THREE.MeshStandardMaterial({ color: 0x1a0c08, roughness: 0.4, metalness: 0.2 }); let parent = root; const segs = [];
+  for (let i = 0; i < 9; i++) { const s = 0.16 - i * 0.012, seg = new THREE.Mesh(new THREE.SphereGeometry(s, 8, 6).scale(1, 1, 1.6), tm); const pv = new THREE.Group(); pv.position.set(0, i ? 0 : 0.35, i ? -s * 2.6 : -0.95); pv.add(seg); parent.add(pv); segs.push(pv); parent = pv; }
+  const sting = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.35, 8), tm); sting.rotation.x = -Math.PI / 2; sting.position.z = -0.2; parent.add(sting);
+  const ph = Math.random() * 6;
+  c.onUpdate(() => { const t = c.timeT + ph, fl = Math.sin(t * 38) * 0.8; wings[0].rotation.z = fl; wings[1].rotation.z = -fl; segs.forEach((s, i) => { s.rotation.x = 0.33 + Math.sin(t * 2 + i * 0.5) * 0.08; }); });
+  return root;
+}
+// a flight of them, circling a point, then closing in on you
+export function locusts(c, x, y, z, n = 5) {
+  const L = Array.from({ length: n }, (_, i) => ({ g: locustDemon(c), a: i / n * Math.PI * 2, r: 12 + Math.random() * 8, h: Math.random() * 6, sp: 0.35 + Math.random() * 0.25 }));
+  const ctr = new THREE.Vector3(x, y, z), from = new THREE.Vector3(), prev = new THREE.Vector3(); let k = 0, close = 0;
+  L.forEach(l => l.g.visible = false);
+  c.onUpdate(dt => {
+    if (k <= 0) return; const h = c.head();
+    for (const l of L) {
+      l.a += dt * l.sp * (1 + close); const r = l.r * (1 - close * 0.75), cx = ctr.x + (h.x - ctr.x) * close, cz = ctr.z + (h.z - ctr.z) * close;
+      prev.copy(l.g.position); l.g.position.set(cx + Math.cos(l.a) * r, ctr.y - 30 * (1 - k) + l.h * (1 - close * 0.6) + (h.y - ctr.y) * close + Math.sin(c.timeT * 2 + l.a) * 0.8, cz + Math.sin(l.a) * r);
+      from.subVectors(l.g.position, prev); if (from.lengthSq() > 1e-6) l.g.rotation.y = Math.atan2(from.x, from.z); l.g.visible = true;
+    }
+  });
+  return { set(v) { k = v; }, close(v) { close = v; } };
 }

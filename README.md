@@ -22,6 +22,12 @@ No ferrymen, no pitchforks, no cartoon devils. Four places, each read to you fro
 4. **The Lake of Fire** — burning with brimstone (Revelation 20, 21). *"The smoke of their torment ascendeth up for ever
    and ever."*
 
+Every soul is its own body: starved or swollen, folded double or arched back, wrung, burned through, never repeated.
+And the demons are original, drawn from Scripture:
+- **Legion** (Mark 5:9) — *"My name is Legion: for we are many."* The damned fused into one writhing body that turns to follow you.
+- **The Nephilim** (Genesis 6:4) — starved giants at the edge of the outer darkness, always facing you, never where you last saw them.
+- **The Locusts of the Abyss** (Revelation 9:7-10) — faces of men, crowns like gold, wings, and tails like scorpions.
+
 The world is sculpted terrain, noise-displaced rock, GPU smoke and fire, and real scanned people frozen in torment.
 
 ## Controls
