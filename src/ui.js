@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { textCanvas, canvasTex, wrapText, tex } from './textures.js';
 
+const _fv = new THREE.Vector3(), _fd = new THREE.Vector3(), _ft = new THREE.Vector3();
 const FONT = '"Courier New", Courier, monospace';
 
 export class Panel {
@@ -28,6 +29,12 @@ export class Panel {
     d.y = 0; if (d.lengthSq() < 1e-4) d.set(0, 0, -1); d.normalize();
     this.mesh.position.copy(hp).addScaledVector(d, dist); this.mesh.position.y = hp.y - 0.05;
     this.mesh.lookAt(hp.x, this.mesh.position.y, hp.z);
+  }
+  // keep an open menu in front of the player (it must never drift off while they move or the rig moves)
+  follow() {
+    const e = this.g.engine, hp = e.headPos(_fv), d = e.headDir(_fd); d.y = 0; if (d.lengthSq() < 1e-4) return; d.normalize();
+    const to = _ft.subVectors(this.mesh.position, hp); const dist = to.length(); to.y = 0; to.normalize();
+    if (dist > 2.2 || dist < 0.6 || to.dot(d) < 0.8 || Math.abs(this.mesh.position.y - hp.y) > 0.4) this.place(this.def?.dist || 1.3);
   }
   layout() {
     const d = this.def, W = this.c.width, H = this.c.height, items = d.items || [];

@@ -136,8 +136,8 @@ class Game {
         const st = this.save.d.story || {}, E = (ENDINGS[this.ctx?.flags?.ending] || Object.values(ENDINGS)[0])(st, this.save.d.restores);
         return this.panel.show({ title: E.title, body: E.text, items: [{ label: 'MENU', fn: () => { this.engine.setFade(0); this.toMenu(); } }], top: 760 }, true);
       }
-      const tk = this.tok = (this.tok || 0) + 1; this.after(8, () => { if (this.tok === tk && this.state === 'menu' && this.panel.def?.title === NIGHTS[i].title) this.loadNight(i + 1, 0); });
-      this.panel.show({ title: NIGHTS[i].title, body: `Further down.\n\nNext: ${NIGHTS[i + 1].title}`, items: [{ label: 'CONTINUE', fn: () => this.loadNight(i + 1, 0) }, { label: 'MENU', fn: () => { this.engine.setFade(0); this.toMenu(); } }], top: 400 }, true);
+      // no menu between chapters: straight down into the next one
+      this.loadNight(i + 1, 0);
     });
   }
   stairs(x, z, yaw) {
@@ -185,6 +185,7 @@ class Game {
     if (inp.pressed('aux') && !this.panel.open) this.dialogue.skip = true;
     if (inp.pressed('pause')) { if (this.state === 'play') this.pause(); else if (this.state === 'pause') this.resume(); }
     if (this.state !== 'pause') for (let i = this.timers.length - 1; i >= 0; i--) { const t = this.timers[i]; t.t -= dt; if (t.t <= 0) { this.timers.splice(i, 1); t.fn(); } }
+    if (this.state === 'menu' && this.panel.open && this.engine.xr) this.panel.follow();
     if (this.state === 'play' || this.state === 'menu') {
       this.player.update(dt, inp);
       if (this.ctx) this.ctx.update(dt);
