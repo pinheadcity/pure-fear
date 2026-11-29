@@ -53,8 +53,8 @@ export class Input {
   }
   _line() {
     const geo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 0, -1)]);
-    const l = new THREE.Line(geo, new THREE.LineBasicMaterial({ color: 0x8899aa, transparent: true, opacity: 0.5, fog: false }));
-    l.scale.z = 2; return l;
+    const l = new THREE.Line(geo, new THREE.LineBasicMaterial({ color: 0x8899aa, transparent: true, opacity: 0.5, fog: false, depthTest: false }));
+    l.scale.z = 2; l.renderOrder = 20002; return l;
   }
   setRayLength(len) { for (const s of ['left', 'right']) { const h = this.hands[s]; if (h) h.line.scale.z = len; } }
   pressed(k) { return this.state[k] && !this.prev[k]; }

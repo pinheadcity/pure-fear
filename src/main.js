@@ -136,6 +136,7 @@ class Game {
         const st = this.save.d.story || {}, E = (ENDINGS[this.ctx?.flags?.ending] || Object.values(ENDINGS)[0])(st, this.save.d.restores);
         return this.panel.show({ title: E.title, body: E.text, items: [{ label: 'MENU', fn: () => { this.engine.setFade(0); this.toMenu(); } }], top: 760 }, true);
       }
+      const tk = this.tok = (this.tok || 0) + 1; this.after(8, () => { if (this.tok === tk && this.state === 'menu' && this.panel.def?.title === NIGHTS[i].title) this.loadNight(i + 1, 0); });
       this.panel.show({ title: NIGHTS[i].title, body: `Further down.\n\nNext: ${NIGHTS[i + 1].title}`, items: [{ label: 'CONTINUE', fn: () => this.loadNight(i + 1, 0) }, { label: 'MENU', fn: () => { this.engine.setFade(0); this.toMenu(); } }], top: 400 }, true);
     });
   }

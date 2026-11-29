@@ -47,7 +47,7 @@ function seen(c, p, cone = 0.5) { const h = c.head(); c.e.headDir(_f); _f.y = 0;
 // One of the dead follows you. Every time you look away it is closer. When you finally turn and it is
 // right behind you, it stares; look away again and it is gone, far back, starting over.
 function stalker(c, id, kind, { far = 18, near = 1.4, shrink = 0.7, wait = 1.4 } = {}) {
-  const g = c.g, a = taint(actor(c, id, 0, 400, 0, 'sad_pose'), kind); a.visible = false;
+  const g = c.g, a = taint(actor(c, id, 0, 400, 0, 'sad_pose'), kind).deform({ roll: id === 'mama' ? 1.35 : -1.2 }); a.visible = false;
   let d = far, t = 0, met = false, quiet = 3, on = false;
   const put = () => { const h = c.head(); c.e.headDir(_f); _f.y = 0; _f.normalize(); const ang = Math.atan2(-_f.x, -_f.z) + rnd(-0.7, 0.7);
     const x = h.x + Math.sin(ang) * d, z = h.z + Math.cos(ang) * d; a.place(x, z, 0, c.ground ? c.ground(x, z) : 0); a.faceTo(h.x, h.z); a.play('sad_pose', 0); a.visible = true; };
@@ -106,7 +106,7 @@ const dark = {
       // weeping, and teeth grinding, close by in the dark
       let gt = 3; c.onUpdate(dt => { gt -= dt; if (gt > 0) return; gt = rnd(1.5, 4); const h = c.head(), a = rnd(0, 6.28), d = rnd(2, 7); gnash(c, h.x + Math.cos(a) * d, h.y - 0.4, h.z + Math.sin(a) * d, rnd(0.1, 0.22)); });
       murmurs(c, c.flags.near.filter((_, i) => i % 3 === 0), 2.6);
-      const s1 = stalker(c, 'dale', 'shade'), s2 = stalker(c, 'mama', 'shade', { far: 24, wait: 2.2 });
+      const s1 = stalker(c, 'dale', 'corpse'), s2 = stalker(c, 'mama', 'corpse', { far: 24, wait: 2.2 });
       c.until(() => c.head().z < 28).then(() => s1.start()); c.until(() => c.head().z < -45).then(() => s2.start());
       await c.sleep(3);
       await verse(c, 'v_job');
@@ -234,7 +234,7 @@ const gehenna = {
       const v = actor(c, 'doll', MEANDER(-24) + 3, -24, -Math.PI / 2, 'idle'), m = actor(c, 'mama', MEANDER(-58) - 3.2, -58, Math.PI / 2, 'sad_pose');
       taint(m, 'raw');
       // one of the burnt gets up off a heap and comes after you
-      const top = c.flags.wake, cr = taint(actor(c, 'dale', top[0], top[1], 0, 'sad_pose'), 'burnt');
+      const top = c.flags.wake, cr = taint(actor(c, 'dale', top[0], top[1], 0, 'sad_pose'), 'burnt').deform({ roll: -1.45, stretch: 2.8 });
       const crawl = crawler(c, cr, { onCatch: () => {
         const h = c.head(); g.player.enabled = false; cr.faceTo(h.x, h.z); c.sfx('c_scream2', cr.head.x, cr.head.y, cr.head.z, { vol: 0.7, ref: 0.6 }); voice(g, 's_take', cr.head, 1.3);
         g.engine.setFade(0.75, 0x300000);
@@ -295,7 +295,7 @@ const lake = {
       await verse(c, 'v_book');
       c.objective('Go down to the shore.');
       // they see you coming, and they wade out of the fire toward you
-      const waders = [['mama', -5, -34], ['dale', 2, -30], ['dale', 7, -38], ['doll', -1, -42]].map(([id, x, z]) => { const a = taint(actor(c, id, x, z, 0, 'walk', 0), 'burnt'); a.pos.y = LY - 1.2; return a; });
+      const waders = [['mama', -5, -34], ['dale', 2, -30], ['dale', 7, -38], ['doll', -1, -42]].map(([id, x, z]) => { const a = taint(actor(c, id, x, z, 0, 'walk', 0), 'burnt').deform({ roll: (Math.random() < 0.5 ? -1 : 1) * (0.9 + Math.random() * 0.5) }); a.pos.y = LY - 1.2; return a; });
       let grabbed = false;
       c.onUpdate(dt => {
         if (c.head().z > 18 || grabbed) return; const h = c.head();

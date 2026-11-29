@@ -294,6 +294,7 @@ export function realMat(src, kind, sc = 1) {
   layer(m);
   const col = {
     shade: 'float l = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)); diffuseColor.rgb = vec3(l) * vec3(0.55, 0.5, 0.47) * (0.7 + 0.6 * fbm(vP * 12.0)); float crack = 0.0, big = 0.0;',
+    corpse: 'float l = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)); float big = fbm(vP * 2.5), crack = 0.0; float vein = (1.0 - smoothstep(0.0, 0.009, abs(fbm(vP * 9.0) - 0.5))) * 0.8 + (1.0 - smoothstep(0.0, 0.006, abs(fbm(vP * 23.0 + 4.0) - 0.5))) * 0.4; diffuseColor.rgb = (vec3(0.30, 0.33, 0.29) + l * vec3(0.25, 0.22, 0.2)) * (0.65 + 0.5 * fbm(vP * 20.0)) * (1.0 - vein * 0.6) * mix(0.6, 1.0, big);',
     burnt: 'float n = fbm(vP * 6.0), big = fbm(vP * 2.0 + 3.0); float crack = (1.0 - smoothstep(0.0, 0.025, abs(n - 0.5))) * smoothstep(0.45, 0.7, big); diffuseColor.rgb *= mix(vec3(0.06, 0.045, 0.04), vec3(0.55, 0.42, 0.38), smoothstep(0.35, 0.75, fbm(vP * 3.0 + 7.0)));',
     raw: 'float big = fbm(vP * 3.0), crack = 0.0; diffuseColor.rgb *= mix(vec3(0.5, 0.12, 0.1), vec3(0.9, 0.55, 0.5), big);',
   }[kind];

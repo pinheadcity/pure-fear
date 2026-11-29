@@ -10,9 +10,9 @@ export class Panel {
     const { c, g } = textCanvas(px, Math.round(px * h / w)); this.c = c; this.ctx = g;
     this.tex = canvasTex(c);
     this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: this.tex, transparent: true, depthTest: false, fog: false }));
-    this.mesh.renderOrder = 5000; this.mesh.visible = false;
+    this.mesh.renderOrder = 20000; this.mesh.visible = false;
     this.cursor = new THREE.Mesh(new THREE.CircleGeometry(0.008, 10), new THREE.MeshBasicMaterial({ color: 0xffffff, depthTest: false, fog: false }));
-    this.cursor.renderOrder = 5001; this.cursor.visible = false;
+    this.cursor.renderOrder = 20001; this.cursor.visible = false;
     game.engine.scene.add(this.mesh, this.cursor);
     this.items = []; this.hover = -1; this.def = null; this.ray = new THREE.Raycaster();
   }
@@ -107,7 +107,7 @@ export class HUD {
     this.g = game;
     const { c, g } = textCanvas(1024, 512); this.c = c; this.ctx = g; this.tex = canvasTex(c);
     this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 0.5), new THREE.MeshBasicMaterial({ map: this.tex, transparent: true, depthTest: false, fog: false }));
-    this.mesh.position.set(0, -0.08, -1.1); this.mesh.renderOrder = 4000;
+    this.mesh.position.set(0, -0.08, -1.1); this.mesh.renderOrder = 19000;
     game.engine.camera.add(this.mesh);
     this.msgs = []; this.prompt = ''; this.objective = ''; this.objT = 0; this.dirty = true; this.batteryShown = -1; this.lieBattery = null;
     this.subtitle = ''; this.subT = 0; this.reticle = false; this.extra = '';
@@ -163,7 +163,7 @@ export class Reader {
     this.g = game;
     const { c, g } = textCanvas(768, 1000); this.c = c; this.ctx = g; this.tex = canvasTex(c);
     this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(0.55, 0.716), new THREE.MeshBasicMaterial({ map: this.tex, transparent: true, depthTest: false, fog: false }));
-    this.mesh.renderOrder = 4500; this.mesh.visible = false; game.engine.scene.add(this.mesh);
+    this.mesh.renderOrder = 19500; this.mesh.visible = false; game.engine.scene.add(this.mesh);
     this.anchor = new THREE.Vector3();
   }
   get open() { return this.mesh.visible; }

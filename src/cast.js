@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { gltf, sound } from './assets.js';
-import { Retargeter } from './retarget.js';
+import { Retargeter, canon } from './retarget.js';
 import { layer } from './hell.js';
 import { LINES } from './lines.js';
 
@@ -12,7 +12,7 @@ export const CAST = {
   mama: { file: 'mama', h: 1.7 }, doll: { file: 'doll', h: 1.63, own: { idle: 'Take 001' } }, dale: { file: 'dale', h: 1.8 }, victim: { file: 'victim', h: 1.62 },
 };
 
-const _v = new THREE.Vector3();
+const _v = new THREE.Vector3(), _ax = new THREE.Vector3(), _q = new THREE.Quaternion(), _w = new THREE.Quaternion(), _pq = new THREE.Quaternion();
 
 export class Actor {
   constructor(game, id, { scene } = {}) {
@@ -59,6 +59,22 @@ export class Actor {
   update(dt) {
     this.mixer.update(dt);
     if (this.rt && this.cur && this.cur._src) { this.smixer.update(dt); this.src.updateMatrixWorld(true); this.rt.apply(); }
+    if (this.df) this._deform(dt);
+  }
+  // Wrongness: the neck drawn out long, the head hanging at an angle no living neck allows, and jerking.
+  deform({ stretch = 2.4, roll = 1.25, twitch = 1 } = {}) {
+    const find = k => { let b = null; this.model.traverse(o => { if (!b && o.isBone && canon(o.name) === k) b = o; }); return b; };
+    const head = find('Head'); if (!head) return this;
+    this.df = { head, p0: head.position.clone(), stretch, roll, twitch, t: 0, j: new THREE.Quaternion(), jt: new THREE.Quaternion() };
+    return this;
+  }
+  _deform(dt) {
+    const d = this.df, h = d.head; d.t -= dt;
+    if (d.t <= 0 && d.twitch) { d.t = 0.12 + Math.random() * (Math.random() < 0.3 ? 0.2 : 1.8); _ax.set(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).normalize(); d.jt.setFromAxisAngle(_ax, (Math.random() - 0.5) * 0.7 * d.twitch); }
+    d.j.slerp(d.jt, Math.min(1, dt * 25)); // snaps, not drifts
+    h.position.copy(d.p0).multiplyScalar(d.stretch);
+    const ry = this.root.rotation.y; _ax.set(Math.sin(ry), 0, Math.cos(ry)); _q.setFromAxisAngle(_ax, d.roll);
+    h.getWorldQuaternion(_w); _w.premultiply(d.j).premultiply(_q); h.parent.getWorldQuaternion(_pq); h.quaternion.copy(_pq.invert().multiply(_w)); h.updateMatrixWorld(true);
   }
   set visible(v) { this.root.visible = v; } get visible() { return this.root.visible; }
   // speak a voiced line: spatial audio at the head + a caption. Resolves when the line ends.
@@ -81,9 +97,11 @@ export function voice(game, id, pos, vol = 1.2) {
 // Freeze a cast member in a pose and keep only the mesh: realistic, textured static bodies that can be
 // instanced by the dozen (the crowds of the damned). Returns [{ geo, mat }] with feet at y = 0, facing +z.
 const bakeCache = {};
+const ROLL = { mama: 1.3, dale: -1.15, doll: 0.95, victim: -1.4 };
 export function bakeActor(game, id, clip = 'sad_pose', t = 0.5) {
   const key = id + clip + t; if (bakeCache[key]) return bakeCache[key];
   const a = new Actor(game, id, { scene: new THREE.Scene() }); a.root.rotation.y = 0;
+  a.deform({ stretch: 2.2, roll: ROLL[id] ?? 1.2, twitch: 0 });
   a.play(clip, 0); a.update(0.001); a.update(t); a.root.updateMatrixWorld(true);
   const parts = [], v = new THREE.Vector3(); let minY = 1e9;
   a.model.traverse(o => {
