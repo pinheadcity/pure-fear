@@ -8,14 +8,10 @@ import { LINES } from './lines.js';
 
 // height in metres; own: name map to the model's own clips (otherwise Mixamo clips are retargeted)
 export const CAST = {
-  johnny: { file: 'clown', h: 1.8 },
-  reverend: { file: 'reverend', h: 1.86 },
-  mama: { file: 'mama', h: 1.7 },
-  doll: { file: 'doll', h: 1.63, own: { idle: 'Take 001' } },
-  dale: { file: 'dale', h: 1.8 },
-  victim: { file: 'victim', h: 1.62 },
-  brother: { file: 'butcher', h: 2.05, own: { idle: 'Butcher_Idle', walk: 'Butcher_Walk', run: 'Butcher_Run', swing: 'Butcher_SwingAttack_1', swing2: 'Butcher_SwingAttack_2', slice: 'Butcher_SliceAttack', scream: 'Butcher_Scream' }, only: true },
-  grandpa: { file: 'grandpa', h: 1.45, own: { idle: 'beer' }, only: true },
+  ferryman: { file: 'reverend', h: 2.0 },
+  mama: { file: 'mama', h: 1.7 }, doll: { file: 'doll', h: 1.63, own: { idle: 'Take 001' } }, dale: { file: 'dale', h: 1.8 }, victim: { file: 'victim', h: 1.62 },
+  torturer: { file: 'butcher', h: 2.1, own: { idle: 'Butcher_Idle', walk: 'Butcher_Walk', run: 'Butcher_Run', swing: 'Butcher_SwingAttack_1', slice: 'Butcher_SliceAttack', scream: 'Butcher_Scream' }, only: true },
+  demon: { file: 'pigdemon', h: 2.4, own: { idle: 'Take 001', walk: 'Take 001', run: 'Take 001' }, only: true },
 };
 
 const _v = new THREE.Vector3();

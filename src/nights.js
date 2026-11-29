@@ -1,334 +1,310 @@
-// PURE FEAR — four chapters on Route 9, October 1977.
+// PURE FEAR — a descent through hell, in five circles.
 import * as THREE from 'three';
-import { buildCompound } from './world.js';
-import { Hunter } from './hunter.js';
+import { Hunter, Nav } from './hunter.js';
 import { Actor, voice } from './cast.js';
-import { surf } from './assets.js';
-import { buildLot, buildRide, buildCorn, sky, grain, sign, place, RIDE } from './roadside.js';
+import { surf, gltf } from './assets.js';
+import { SOULS } from './lines.js';
+import { place, hellSky, lava, lavaMap, particles, bakePose, flesh, tickFlesh, crowd, canyon, carved, cage, wind, roar } from './hell.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const pick = a => a[(Math.random() * a.length) | 0];
+const rnd = (a, b) => a + Math.random() * (b - a);
+const _o = new THREE.Object3D();
 
 // ------------------------------------------------------------------ shared
-function look(c, mode) {
-  const e = c.e;
-  if (mode === 'dusk') { e.setAtmosphere({ fog: 0x8a5a3a, density: 0.011, hemi: 1.0, hemiSky: 0xffb070, hemiGround: 0x4a2a18, sun: 1.6 }); e.sun.color.set(0xff9a50); e.sun.position.set(-60, 18, -40); sky(c, '#2a1840', '#c05830', '#f0a050', 0xffd090); }
-  if (mode === 'night') { e.setAtmosphere({ fog: 0x0a0810, density: 0.06, hemi: 0.08, hemiSky: 0x5060a0, hemiGround: 0x100808, sun: 0.25 }); e.sun.color.set(0x8090ff); e.sun.position.set(30, 40, 20); sky(c, '#02020a', '#0a0a1a', '#141020'); }
-  if (mode === 'dawn') { e.setAtmosphere({ fog: 0x8a8090, density: 0.03, hemi: 0.7, hemiSky: 0xc0a8c0, hemiGround: 0x3a3028, sun: 0.9 }); e.sun.color.set(0xffc0a0); e.sun.position.set(80, 10, 0); sky(c, '#3a4060', '#c08090', '#f0c0a0', 0xffe0c0); }
-  if (mode === 'tunnel') { e.setAtmosphere({ fog: 0x050203, density: 0.08, hemi: 0.03, sun: 0 }); }
-  grain(c, mode === 'tunnel' || mode === 'night' ? 0.09 : 0.06);
-}
-function crickets(c) { let t = 0; c.onUpdate(dt => { t -= dt; if (t <= 0) { t = 0.4 + Math.random() * 1.5; const h = c.head(); const a = c.g.audio; if (!a.ctx) return; const at = a.t, o = a.ctx.createOscillator(), g = a.ctx.createGain(); o.frequency.value = 4200 + Math.random() * 600; o.connect(g); g.connect(a._dest(V(h.x + (Math.random() - 0.5) * 30, 0.3, h.z + (Math.random() - 0.5) * 30), 3)); for (let k = 0; k < 3; k++) { g.gain.setValueAtTime(0.0001, at + k * 0.07); g.gain.linearRampToValueAtTime(0.025, at + k * 0.07 + 0.01); g.gain.linearRampToValueAtTime(0.0001, at + k * 0.07 + 0.05); } o.start(at); o.stop(at + 0.3); } }); }
-function chopWork(x, z, yaw, tx, tz) {
-  let t = 0; return { x, z, yaw, anim: 'slice', tick(dt, h) { t -= dt; if (t <= 0) { t = 1.1 + Math.random() * 1.2; h.g.audio.play(Math.random() < 0.6 ? ['thud1', 'thud3', 'thud5'] : ['wet1', 'wet4', 'meat3', 'meat6'], V(tx, 1, tz), { vol: 0.7, ref: 2.5 }); } } };
-}
-function actors(c) { c.cast = c.cast || {}; return c.cast; }
-function actor(c, id, x, z, yaw, anim = 'idle', y = 0) { const a = new Actor(c.g, id); a.place(x, z, yaw, y); a.play(anim); actors(c)[id] = a; c.onUpdate(dt => a.update(dt)); return a; }
-// a scripted walk for an actor
-function walk(c, a, pts, speed = 1.1, anim = 'walk') {
-  const path = pts.map(([x, z]) => V(x, 0, z)); a.play(anim);
-  return c.until(() => {
-    const t = path[0]; if (!t) { a.play('idle'); return true; }
-    const p = a.pos, dx = t.x - p.x, dz = t.z - p.z, d = Math.hypot(dx, dz);
-    if (d < 0.1) { path.shift(); return false; }
-    const mv = Math.min(d, speed * c.dt); p.x += dx / d * mv; p.z += dz / d * mv; a.face(Math.atan2(-dx, -dz)); return false;
-  });
-}
-// the family's footsteps are quieter than they were; nothing here is meant to be ear-splitting
-function brother(c, x, z, opts = {}) {
-  const g = c.g; const a = new Actor(g, 'brother');
-  const h = new Hunter(g, { actor: a, nav: c.nav, walk: 1.0, run: 2.25, sight: 10, hearing: 10, fov: 100, voice: ['c_grunt3', 'c_troll2'], ...opts });
-  h.place(x, z, 0); h.doors = c.doorList; h.hideSpots = c.hides; g.hunters.push(h); c.brother = h;
-  // he screams when he spots you
-  const sp = g.onSpotted; g.onSpotted = hn => { if (hn === h) { a.play('scream', 0.1, 1, true); g.after(1.4, () => h.state === 'chase' && a.play('run')); } sp && sp(hn); };
-  return h;
-}
-function doll(c, x, z) {
-  const g = c.g; const a = new Actor(g, 'doll');
-  const h = new Hunter(g, { actor: a, nav: c.nav, harmless: true, walk: 0.9, run: 1.9, sight: 8, hearing: 6, fov: 110, voice: [] });
-  h.place(x, z, 0); h.doors = c.doorList; h.hideSpots = []; g.hunters.push(h); c.dollH = h;
-  h.voiceT = 1e9;
-  let said = 0;
-  const base = h.update.bind(h);
-  h.update = dt => {
-    const prev = h.state; base(dt);
-    if (prev !== 'chase' && h.state === 'chase' && c.timeT - said > 8) { said = c.timeT; a.say('d_see'); g.after(2, () => a.say('d_brother')); if (c.brother) { const p = c.head(); c.brother.lastSeen.set(p.x, 0, p.z); c.brother.lastHeard.set(p.x, 0, p.z); c.brother.set('investigate'); c.brother.goTo(p.x, p.z, true); } }
-  };
-  h.onTag = () => { a.say('d_tag'); if (c.brother) { const p = c.head(); c.brother.lastSeen.set(p.x, 0, p.z); c.brother.alert = 0.6; c.brother.set('chase'); } };
-  return h;
-}
-// Dale follows your footsteps
-function follower(c, a) {
-  const trail = []; let on = false;
+function actor(c, id, x, z, yaw, anim = 'idle', y = 0) { const a = new Actor(c.g, id); a.place(x, z, yaw, y); a.play(anim); (c.cast = c.cast || {})[id + Object.keys(c.cast).length] = a; c.onUpdate(dt => a.update(dt)); return a; }
+// the guide is a voice at your shoulder; you never see who it belongs to
+const guide = (c, id) => voice(c.g, id, null, 1.0);
+// souls that speak when you come close. pts: [x, y, z]
+function murmurs(c, pts, r = 3.2) {
+  const left = [...SOULS].sort(() => Math.random() - 0.5); const done = new Set(); let quiet = 0;
   c.onUpdate(dt => {
-    if (!on) return; const h = c.head(), p = a.pos;
-    const last = trail[trail.length - 1]; if (!last || Math.hypot(last.x - h.x, last.z - h.z) > 0.5) trail.push(V(h.x, 0, h.z));
-    const d = Math.hypot(h.x - p.x, h.z - p.z);
-    if (d > 2.6 && trail.length) { const t = trail[0], dx = t.x - p.x, dz = t.z - p.z, l = Math.hypot(dx, dz); if (l < 0.3) trail.shift(); else { const sp = Math.min(l, (d > 6 ? 2.6 : 1.4) * dt); p.x += dx / l * sp; p.z += dz / l * sp; a.face(Math.atan2(-dx, -dz)); } a.play(d > 6 ? 'run' : 'walk'); }
-    else a.play('sad_pose');
-    if (d > 25) { p.set(h.x - 1, 0, h.z); trail.length = 0; }
-    for (const hn of c.g.hunters) if (!hn.harmless && hn.enabled && Math.hypot(hn.pos.x - p.x, hn.pos.z - p.z) < 1.0 && !c.g.dying) { c.g.audio.play('c_scream1', a.head, { vol: 0.9 }); c.g.caught(hn); }
+    quiet -= dt; if (quiet > 0) return;
+    for (let i = 0; i < pts.length; i++) {
+      if (done.has(i)) continue; const [x, y, z] = pts[i];
+      if (c.near(x, z, r)) { done.add(i); quiet = 6; const id = left.length ? left.shift() : pick(SOULS); voice(c.g, id, V(x, y + 1, z), 0.9); return; }
+    }
   });
-  return { start() { on = true; }, stop() { on = false; } };
 }
+// moans and weeping from the dark, all around, never loud
+function lament(c, every = 4) {
+  let t = 2; c.onUpdate(dt => { t -= dt; if (t > 0) return; t = every * rnd(0.6, 1.6); const h = c.head(), a = rnd(0, 6.28), d = rnd(8, 25);
+    c.sfx(pick(['moan1', 'moan2', 'moan3', 'moan4', 'moan5', 'c_hurt2', 'c_hurt3', 'c_hurt4', 'c_hurt5', 'c_cough2']), h.x + Math.cos(a) * d, rnd(0, 2), h.z + Math.sin(a) * d, { vol: rnd(0.25, 0.5), ref: 4, rate: rnd(0.7, 1.0) }); });
+}
+// low, slow trembling of the whole world, and distant things roaring
+function quake(c, every = 25) { let t = every * 0.5; c.onUpdate(dt => { t -= dt; if (t <= 0) { t = every * rnd(0.7, 1.4); const h = c.head(); roar(c, h.x + rnd(-60, 60), 10, h.z - rnd(30, 80), 0.45); } }); }
+function skullField(c, n, x0, x1, z0, z1, avoid = () => false) {
+  for (let i = 0; i < n; i++) { const x = rnd(x0, x1), z = rnd(z0, z1); if (avoid(x, z)) continue; tint(place(c, 'skulls', x, z, rnd(0, 6.28), rnd(0.5, 1.6), { col: false }), 0x7a6050); }
+}
+// a lit glow on the faces from below (lava / fire); the engine has two point lights
+function glow(c, i, x, y, z, color = 0xff5a18, intensity = 6, dist = 14, flicker = true) {
+  const p = c.e.points[i]; p.position.set(x, y, z); p.color.set(color); p.intensity = intensity; p.distance = dist;
+  if (flicker) c.onUpdate(() => { p.intensity = intensity * (0.85 + 0.15 * Math.sin(c.timeT * 7.3) * Math.sin(c.timeT * 3.1)); });
+  return p;
+}
+// tint every material of a model (models come in shared; clone the materials first)
+const tintCache = new Map();
+function tint(o, color, emissive = 0x000000) { o.traverse(m => { if (!m.isMesh || !m.material) return; const k = m.material.uuid + color + emissive; if (!tintCache.has(k)) { const t = m.material.clone(); t.color?.multiply(new THREE.Color(color)); if (t.emissive) t.emissive.set(emissive); tintCache.set(k, t); } m.material = tintCache.get(k); }); return o; }
+function grid(x0, x1, z0, z1, s) {
+  const N = [], E = [], w = Math.round((x1 - x0) / s) + 1, h = Math.round((z1 - z0) / s) + 1;
+  for (let i = 0; i < w; i++) for (let j = 0; j < h; j++) N.push([x0 + i * s, z0 + j * s]);
+  for (let i = 0; i < w; i++) for (let j = 0; j < h; j++) { const k = i * h + j; if (j < h - 1) E.push([k, k + 1]); if (i < w - 1) E.push([k, k + h]); }
+  return new Nav(N, E);
+}
+function herder(c, x, z, opts = {}) {
+  const a = new Actor(c.g, opts.id || 'demon');
+  const h = new Hunter(c.g, { actor: a, nav: c.nav, walk: 0.8, run: 2.1, sight: 11, hearing: 8, fov: 100, voice: ['d_weird2', 'd_weird4', 'd_monster6'], ...opts });
+  h.place(x, z, rnd(0, 6.28)); h.hideSpots = []; c.g.hunters.push(h); return h;
+}
+function warnOnSight(c) { let last = -99; c.g.onSpotted = () => { if (c.timeT - last > 25) { last = c.timeT; guide(c, 'g_seen'); } }; }
+function ending(c) { c.g.player.enabled = false; c.g.hunters.forEach(h => h.enabled = false); }
 
-// ================================================================== 1. JOLLY JOHNNY'S
-const lot = {
-  title: 'JOLLY JOHNNY\'S', sub: 'Route 9, Texas. October 30th, 1977. Your radiator has just died.',
-  atmosphere: {},
+// ================================================================== 1. THE GATE
+const gate = {
+  title: 'THE GATE', sub: 'You do not remember dying. Nobody does.', caught: 'TAKEN',
   build(c) {
-    look(c, 'dusk'); c.flags.exhibits = buildLot(c);
-    c.g.flashAllowed = true;
-    const wallet = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.025, 0.09), new THREE.MeshStandardMaterial({ color: 0x3a2010, roughness: 0.6 }));
-    c.wallet = c.pickup(wallet, 16.8, 0, 81.2, 'wallet', 'Dale\'s wallet', () => c.g.hud.sub('Dale\'s wallet. There\'s blood on the seam. The ride door is open.', 5));
-    c.cartStub = c.mesh(new THREE.BoxGeometry(1.2, 0.9, 1.6), new THREE.MeshStandardMaterial({ color: 0x8a1010, roughness: 0.4, metalness: 0.3 }), 16, 0.45, 78.4);
-    c.e.colliders.add(15.3, 77.5, 16.7, 79.3);
+    hellSky(c, { density: 0.022 }); tickFlesh(c);
+    canyon(c, -9, 9, 14, -76, 26);
+    // the kneeling dead line both walls of the canyon
+    const kneel = [], pts = [];
+    for (let z = 6; z > -40; z -= 1.3) for (const s of [-1, 1]) if (Math.random() < 0.8) { const x = s * rnd(4.6, 6.8); kneel.push([x, 0, z, s > 0 ? Math.PI / 2 + rnd(-0.6, 0.6) : -Math.PI / 2 + rnd(-0.6, 0.6), rnd(0.9, 1.05)]); }
+    crowd(c, kneel, 'sad_pose', 0.5);
+    for (let i = 0; i < kneel.length; i += 7) pts.push(kneel[i]);
+    c.flags.pts = pts;
+    skullField(c, 24, -7, 7, 8, -52, (x) => Math.abs(x) < 2.2);
+    for (const [x, z] of [[-5.5, -8], [5.8, -20], [-6, -31], [6.2, -42]]) cage(c, x, rnd(4, 7), z, 1);
+    // the mouth of hell: a skull the height of a cathedral
+    const sk = place(c, 'bigskull', 0, -70, 0, 34, { col: false }); tint(sk, 0x6a5048);
+    c.e.colliders.add(-14, -80, -2.4, -60); c.e.colliders.add(2.4, -80, 14, -60);
+    // lintel stone with the inscription
+    const rock = surf('rock_wall_08', { size: 4, color: 0x5a4038 });
+    c.box(-4.2, 0, -50, 1.4, 7, 1.4, rock, { collide: true }); c.box(4.2, 0, -50, 1.4, 7, 1.4, rock, { collide: true }); c.box(0, 7, -50, 10, 1.6, 1.6, rock);
+    carved(c, 0, 7.8, -49.18, 0, ['THROUGH ME THE WAY INTO THE SUFFERING CITY', 'THROUGH ME THE WAY INTO ETERNAL PAIN', 'ABANDON EVERY HOPE, YOU WHO ENTER'], 9.6, 1.5);
+    // the thinker sits above it all, forever deciding nothing
+    c.box(7.2, 0, -56, 2.6, 12, 2.6, rock, { collide: true });
+    place(c, 'thinker', 7.2, -56, 0.4, 2.6, { y: 12, col: false });
+    lava(c, 0, -70, 30, 14, { y: 0.02, speed: 0.02, rep: 3 });
+    particles(c, { n: 500, area: 30 });
+    glow(c, 0, 0, 3, -62, 0xff4010, 14, 30);
   },
   stages: [
-    { spawn: [-6.5, 112.5, 0], obj: '', async run(c) {
-      const g = c.g; g.audio.ambience('amb1', 0.12); crickets(c);
-      const ex = c.flags.exhibits[0]; actor(c, 'victim', ex.x, ex.z, ex.yaw, 'sad_pose', ex.y);
-      const dale = actor(c, 'dale', -7.6, 111.6, -0.6);
-      const johnny = actor(c, 'johnny', 0.5, 104.5, Math.PI);
-      c.sfx('door7', -9, 0.8, 115, { vol: 0.5, rate: 0.6 }); // the radiator ticking as it cools
-      await c.sleep(2);
-      await dale.say('dl_start');
-      walk(c, dale, [[-12, 106], [-24, 94], [-32, 86], [-30, 80.2]], 1.3).then(() => { dale.visible = false; });
-      await c.sleep(1.5);
-      await walk(c, johnny, [[-2, 109]], 1.0); johnny.faceTo(c.head().x, c.head().z); johnny.play('agree');
-      await johnny.say('j_welcome'); johnny.play('idle');
-      await johnny.say('j_car');
-      c.objective('Wait for Dale. Look around if you want.');
-      await c.until(() => c.timeT > 40 || c.near(-30, 81, 6));
-      c.objective('Dale\'s been gone too long. Check the restroom round back.');
-    } },
-    { spawn: [-6.5, 112.5, 0], obj: 'Check the restroom round back of the station.', async run(c) {
-      const g = c.g; const johnny = c.cast?.johnny || actor(c, 'johnny', -2, 109, Math.PI);
-      if (!c.cast?.victim) { const ex = c.flags.exhibits[0]; actor(c, 'victim', ex.x, ex.z, ex.yaw, 'sad_pose', ex.y); }
-      c.restroomDoor.locked = null;
-      await c.reach(-30, 80.5, 1.8);
-      await c.until(() => c.restroomDoor.isOpen || c.near(-30, 78, 1.2));
-      c.g.hud.sub('Empty. Blood on the tile. A smear runs to the back wall, where there is no door.', 5);
-      // he is right behind you when you turn around
-      await c.sleep(3); const t0 = c.timeT;
-      const h = c.head(), f = c.e.headDir(V(0, 0, 0)); johnny.place(h.x - f.x * 2.2, h.z - f.z * 2.2, 0); johnny.faceTo(h.x, h.z); johnny.play('idle');
-      c.sfx('step2', h.x - f.x * 2.2, 0.1, h.z - f.z * 2.2, { vol: 0.6 });
-      await c.until(() => { const hh = c.head(), d = V(johnny.pos.x - hh.x, 0, johnny.pos.z - hh.z).normalize(), ff = c.e.headDir(V(0, 0, 0)); ff.y = 0; ff.normalize(); return ff.dot(d) > 0.6 || c.timeT - t0 > 12; });
-      c.sfx('sting1', johnny.head.x, 1.6, johnny.head.z, { vol: 0.35 });
-      await johnny.say('j_dale');
-      await johnny.say('j_museum');
-      walk(c, johnny, [[-20, 104], [16, 104], [16, 102]], 1.2).then(() => { johnny.visible = false; });
-    } },
-    { spawn: [16, 106, 0], obj: 'Look for Dale in the Museum of Morbid Marvels.', async run(c) {
-      const g = c.g; const johnny = c.cast?.johnny || actor(c, 'johnny', 16, 102, 0); johnny.visible = false;
-      if (!c.cast?.victim) { const ex = c.flags.exhibits[0]; actor(c, 'victim', ex.x, ex.z, ex.yaw, 'sad_pose', ex.y); }
-      // the hitchhiker in the case turns her head to follow you
-      const vic = c.cast.victim; let turned = false;
-      c.onUpdate(() => { if (!turned && c.near(20.5, 95, 3.5)) { turned = true; vic.faceTo(c.head().x, c.head().z); c.sfx('creak1', 20.5, 1.5, 95, { vol: 0.4 }); } });
-      await c.until(() => c.has('wallet'));
-      // Johnny is waiting by the ride, as if he was always there
-      johnny.place(17.4, 80.9, 0); johnny.faceTo(c.head().x, c.head().z); johnny.visible = true;
-      await c.sleep(1.2);
-      await johnny.say('j_ride');
-      c.objective('Take a seat on the Dead Man\'s Drive.');
-      const it = c.interact(c.cartStub, 'sit down', () => { }, { range: 2.2 });
-      await c.used(it);
+    { spawn: [0, 8, 0], obj: '', async run(c) {
+      const g = c.g; g.flashAllowed = false; g.audio.ambience('amb1', 0.16); g.audio.setDread(0.35); wind(c, 0.18); lament(c, 5); quake(c, 30);
+      murmurs(c, c.flags.pts);
+      // two of them are close enough to see their faces
+      const a = actor(c, 'victim', -3.4, -12, Math.PI / 2, 'sad_pose'); const b = actor(c, 'dale', 3.6, -26, -Math.PI / 2, 'sad_pose');
+      c.onUpdate(() => { if (c.near(-3.4, -12, 4)) a.faceTo(c.head().x, c.head().z); if (c.near(3.6, -26, 4)) b.faceTo(c.head().x, c.head().z); });
+      await c.sleep(4);
+      await guide(c, 'g_gate');
+      c.objective('Walk down to the gate.');
+      await c.reach(0, -45, 4);
+      g.player.speed = 0.9; g.audio.setDread(0.7);
+      roar(c, 0, 12, -66, 0.6); await c.sleep(1.5);
+      await voice(g, 'i_way', V(0, 10, -64), 1.6);
+      await voice(g, 'i_hope', V(0, 10, -64), 1.8);
+      c.objective('Walk through.');
+      await c.reach(0, -60, 3);
+      c.sfx('d_howl', 0, 8, -66, { vol: 0.6, ref: 6 });
     } },
   ],
 };
 
-// ================================================================== 2. THE DEAD MAN'S DRIVE
-const ride = {
-  title: 'THE DEAD MAN\'S DRIVE', sub: 'Keep your hands inside the car.',
-  atmosphere: {},
-  build(c) { look(c, 'tunnel'); buildRide(c); },
+// ================================================================== 2. THE RIVER
+const river = {
+  title: 'THE RIVER', sub: 'The ferryman takes everyone across. Nobody pays him.', caught: 'TAKEN',
+  build(c) {
+    hellSky(c, { density: 0.03, fog: 0x300a04, mid: '#3a0804', bottom: '#a02808' }); tickFlesh(c);
+    lava(c, 0, -60, 120, 220, { speed: 0.008, rep: 14 });
+    // the drowning: hundreds of them up to the chest in fire, arms out
+    const sunk = []; for (let i = 0; i < 260; i++) { const x = rnd(-30, 30), z = rnd(10, -150); if (Math.abs(x) < 3) continue; sunk.push([x, -rnd(0.7, 1.2), z, rnd(0, 6.28), rnd(0.9, 1.1)]); }
+    crowd(c, sunk, 'idle', 0.3);
+    const lean = []; for (let i = 0; i < 120; i++) { const x = rnd(-30, 30), z = rnd(10, -150); if (Math.abs(x) < 4) continue; lean.push([x, -rnd(0.4, 0.9), z, rnd(0, 6.28), 1]); }
+    crowd(c, lean, 'sad_pose', 0.5);
+    // the far shore
+    const rock = surf('rock_wall_08', { size: 6, color: 0x5a3a30 });
+    for (let x = -60; x < 60; x += 8) c.box(x, 0, -156 - rnd(0, 6), 8, rnd(6, 22), 8, rock);
+    place(c, 'tower', -14, -150, 0.3, 26, { col: false }); place(c, 'tower', 18, -146, -0.6, 20, { col: false });
+    // the boat
+    c.boat = new THREE.Group(); c.add(c.boat);
+    const b = place(c, 'boat', 0, 0, 0, 1.3, { col: false }); b.removeFromParent(); c.boat.add(b); b.position.x = 0; b.position.z = 0;
+    c.boat.position.set(0, 0, 0);
+    particles(c, { n: 400, area: 30 });
+  },
   stages: [
-    { spawn: [RIDE.x, RIDE.z0 + 2, Math.PI], obj: '', async run(c) {
-      const g = c.g, S = RIDE.scenes, X = RIDE.x, cart = c.cart; g.player.enabled = false; g.flashAllowed = false;
-      g.audio.ambience('amb1', 0.15);
-      const vic = actor(c, 'victim', X + 2.6, S.sparky, -Math.PI / 2, 'sad_pose', 0.35);
-      const mama = actor(c, 'mama', X + 2.5, S.bride, -Math.PI / 2, 'idle');
-      const veil = c.mesh(new THREE.ConeGeometry(0.32, 1.3, 16, 1, true), new THREE.MeshStandardMaterial({ color: 0xffffff, transparent: true, opacity: 0.45, side: THREE.DoubleSide, roughness: 0.9 }), X + 2.5, 1.18, S.bride);
-      const bro = new Actor(g, 'brother'); bro.place(X + 2.2, S.legend, -Math.PI / 2); bro.play('slice'); c.onUpdate(dt => bro.update(dt));
-      // the cart carries you; your head stays in the seat
-      const seat = () => { const h = c.head(); c.e.rig.position.x += cart.position.x - h.x; c.e.rig.position.z += cart.position.z + 0.15 - h.z; };
-      c.onUpdate(seat);
-      const light = (i, z, col, I) => c.bulb(i, X + 1.8, 2.8, z, col, I, 6);
-      let zT = cart.position.z; const go = (z, sp = 0.9) => { zT = z; return c.until(() => Math.abs(cart.position.z - zT) < 0.02); };
-      c.onUpdate(dt => { const d = zT - cart.position.z; if (Math.abs(d) > 0.001) { cart.position.z += Math.sign(d) * Math.min(Math.abs(d), 0.9 * dt); if (Math.random() < 0.02) c.sfx('door7', X, 0.2, cart.position.z, { vol: 0.25, rate: 0.5 }); } });
-      c.sfx('door1', X, 0.5, cart.position.z, { vol: 0.6, rate: 0.5 });
-      // 1. Old Sparky
-      light(0, S.sparky, 0x8ab0ff, 0);
-      await go(S.sparky - 1.5);
-      let buzz = true; c.onUpdate(() => { if (!buzz) return; const p = c.e.points[0]; p.intensity = 2.5 + Math.abs(Math.sin(c.timeT * 0.9)) * 2.5; if (Math.random() < 0.05) c.g.audio.glitch(0.15, V(X + 2.6, 1.2, S.sparky)); });
-      await voice(g, 'j_ride1', V(X, 2.8, cart.position.z));
-      vic.play('agree', 0.2, 2.2); c.sfx('c_hurt4', X + 2.6, 1.5, S.sparky, { vol: 0.5 });
-      await c.sleep(2.5); buzz = false; c.e.points[0].intensity = 0;
-      // 2. The Butcher's Bride
-      light(1, S.bride, 0xffc890, 3.5);
-      await go(S.bride - 1.5);
-      await voice(g, 'j_ride2', V(X, 2.8, cart.position.z));
-      mama.faceTo(c.head().x, c.head().z); c.sfx('breath1', X + 2.5, 1.6, S.bride, { vol: 0.4 });
-      await c.sleep(2.5);
-      // 3. The Legend
-      light(0, S.legend, 0xff5030, 4);
-      await go(S.legend - 1.5);
-      let chop = 0; const cu = c.onUpdate(dt => { chop -= dt; if (chop <= 0) { chop = 1.2; c.sfx(['thud1', 'wet2', 'meat3'], X + 2.6, 1, S.legend, { vol: 0.7 }); } });
-      await voice(g, 'j_ride3', V(X, 2.8, cart.position.z));
-      await c.sleep(1.5); cu.dead = true;
-      // 4. "is the legend true?" — the lights die. He is not on his table any more.
-      c.e.points[0].intensity = 0; c.e.points[1].intensity = 0;
-      await go(S.real - 1.5);
-      bro.place(X + 1.25, S.real + 0.3, -Math.PI / 2 - 0.5); bro.play('idle');
-      await voice(g, 'j_ride4', V(X, 2.8, cart.position.z));
-      light(0, S.real + 0.4, 0xffffff, 6); bro.play('swing', 0.05, 1, true);
-      c.sfx('sting2', X + 1.2, 1.6, S.real, { vol: 0.8 }); c.sfx('c_scream2', X + 1.2, 1.8, S.real, { vol: 0.7 });
-      await c.sleep(0.8); c.e.points[0].intensity = 0; c.sfx('thud4', X, 0.5, S.real, { vol: 0.9 });
-      await c.sleep(1.5);
-      // 5. end of the line
-      await go(S.end - 1.5);
-      await voice(g, 'j_end', V(X, 2.8, cart.position.z));
-      c.sfx('door2', X, 0.2, cart.position.z, { vol: 0.9, rate: 0.5 }); c.e.setFade(1, 0);
-      await c.sleep(0.6); c.sfx('thud2', undefined, 0, 0, { vol: 0.9 }); c.sfx('scream1', undefined, 0, 0, { vol: 0.3 });
+    { spawn: [0, 0.4, 0], obj: '', async run(c) {
+      const g = c.g, boat = c.boat; g.player.enabled = false; g.flashAllowed = false; g.audio.ambience('amb1', 0.14); g.audio.setDread(0.45); lament(c, 3); quake(c, 22);
+      const ferry = new Actor(g, 'ferryman'); boat.add(ferry.root); ferry.place(0, 2.2, 0, 0.25); ferry.play('idle'); c.onUpdate(dt => ferry.update(dt));
+      const light = glow(c, 0, 0, 0.6, 0, 0xff4a10, 5, 9);
+      // the boat carries you; your head stays in the seat
+      let z = 0, speed = 0; const seat = () => { boat.position.z = z; boat.rotation.z = Math.sin(c.timeT * 0.7) * 0.02; boat.rotation.x = Math.sin(c.timeT * 0.5) * 0.012; const h = c.head(); c.e.rig.position.x += 0 - h.x; c.e.rig.position.z += z + 0.4 - h.z; light.position.set(0, 0.6, z - 1.5); };
+      c.onUpdate(dt => { z -= speed * dt; c.flags.z = z; seat(); });
+      // the souls who reach for the boat
+      const reach = [['mama', -2.6, -22], ['doll', 2.4, -48], ['victim', -2.2, -78], ['dale', 2.5, -104]].map(([id, x, zz]) => { const a = actor(c, id, x, zz, x < 0 ? -Math.PI / 2 : Math.PI / 2, 'sad_pose', -0.95); return { a, x, z: zz, done: false }; });
+      let lines = [...SOULS].sort(() => Math.random() - 0.5), lurch = 0;
+      c.onUpdate(dt => {
+        for (const r of reach) {
+          const d = z - r.z; if (!r.done && d < 9) { r.done = true; r.a.faceTo(c.head().x, c.head().z); r.a.play('walk', 0.4, 0.6); r.a.say(lines.shift() || pick(SOULS)); }
+          if (r.done && d < 1.5 && d > -2) { r.a.faceTo(c.head().x, c.head().z); if (!r.grab) { r.grab = true; lurch = 0.6; c.sfx(pick(['thud2', 'thud5']), 0, 0.5, z, { vol: 0.6 }); c.sfx('c_scream2', r.x, 1, r.z, { vol: 0.6 }); ferry.play('headShake', 0.2); } }
+          if (r.grab && d < -2) { r.a.pos.y -= dt * 0.35; r.a.play('sad_pose', 0.8); }
+        }
+        if (lurch > 0) { lurch -= dt; c.e.rig.position.y = Math.sin(lurch * 40) * 0.03 * lurch; } else if (!g.settings.seated) c.e.rig.position.y = 0;
+      });
       await c.sleep(3);
-    } },
-  ],
-};
-
-// ================================================================== 3. SUPPER  /  THE GAME
-const supper = {
-  title: 'SUPPER', sub: 'You wake up at a dinner table. Everyone is smiling.',
-  atmosphere: {},
-  build(c) {
-    look(c, 'night'); buildCompound(c); c.trim = null;
-    c.bulb(0, 5, 2.3, -5, 0xffa060, 3, 8); c.bulb(1, 33, 3.2, -12, 0xff6030, 5, 10);
-    c.plate = c.mesh(new THREE.CylinderGeometry(0.16, 0.13, 0.02, 20), new THREE.MeshStandardMaterial({ color: 0xe8e0d0, roughness: 0.3 }), 5, c.diningTop + 0.012, -3.3);
-    c.mesh(new THREE.SphereGeometry(0.1, 10, 8).scale(1.3, 0.5, 1), new THREE.MeshStandardMaterial({ color: 0x5a1008, roughness: 0.2 }), 5, c.diningTop + 0.05, -3.3);
-    // the meat locker key, on a hook among the carcasses in the barn
-    for (let i = 0; i < 4; i++) place(c, 'carcass', 39.5, -18 + i * 1.6, Math.PI / 2, 1.6, { y: 1.85, col: false });
-    c.key = c.pickup(new THREE.Group().add(new THREE.Mesh(new THREE.TorusGeometry(0.035, 0.01, 6, 12), surf('rusty_metal_02', { size: 0.3, metal: 0.7 }))), 40.6, 1.4, -16.6, 'keys', 'a ring of keys on a meat hook', () => c.g.hud.sub('A ring of keys. One says CELLAR. One is a car key with a smiley face fob.', 5));
-    c.doors.front.locked = null; c.doors.basement.locked = 'keys';
-    c.cageDoor = c.mesh(new THREE.BoxGeometry(1.2, 2.2, 0.05), surf('rusty_metal_02', { size: 1, metal: 0.6, rough: 0.5 }), -48, 1.1, 4.4);
-    c.cageCol = c.e.colliders.add(-48.6, 4.35, -47.4, 4.45);
-    c.g.hunters = [];
-  },
-  stages: [
-    { spawn: [5, -2.4, 0], obj: '', async run(c) {
-      const g = c.g; g.player.enabled = false; g.flashAllowed = false; g.audio.ambience('amb1', 0.1); crickets(c);
-      const rev = actor(c, 'reverend', 5, -7.9, 0); rev.faceTo(5, -2.4);
-      const mama = actor(c, 'mama', 3.3, -4.6, 0); mama.faceTo(5, -3);
-      const dl = actor(c, 'doll', 6.7, -5.0, 0, 'idle'); dl.faceTo(5, -2.4);
-      const gp = actor(c, 'grandpa', 9.6, -6.6, 0, 'idle'); gp.faceTo(5, -4);
-      const bro = new Actor(g, 'brother'); bro.place(6.2, -8.9, 0); bro.faceTo(5, -2.4); c.onUpdate(dt => bro.update(dt));
-      await c.sleep(2);
-      await mama.say('m_wake');
-      await gp.say('g_city');
-      await rev.say('r_sit');
-      await mama.say('m_guests');
-      await dl.say('d_keep');
-      await rev.say('r_grace');
-      await mama.say('m_eat');
-      c.g.hud.sub('There is a finger in the meat. It is wearing Dale\'s class ring.', 5);
-      await c.sleep(4.5);
-      await dl.say('d_shake');
-      await gp.say('g_slow');
-      await dl.say('d_dale');
-      c.sfx('c_scream1', -12, -1, 1.5, { vol: 0.8, ref: 4 }); c.sfx('c_hurt5', -12, -1, 1.5, { vol: 0.6, ref: 4 });
+      await guide(c, 'g_river');
+      c.until(() => z < -12).then(() => guide(c, 'g_reach'));
+      speed = 0; await c.sleep(1); for (let k = 0; k < 40; k++) { speed = Math.min(1.6, speed + 0.04); await c.sleep(0.05); }
+      await c.until(() => z < -140); for (let k = 0; k < 30; k++) { speed = Math.max(0.1, speed - 0.05); await c.sleep(0.05); }
+      await c.sleep(2); ferry.play('agree');
       await c.sleep(2.5);
-      await rev.say('r_lord');
-      await mama.say('m_game');
-      g.audio.play('door2', null, { vol: 0.8, rate: 0.6 }); g.hud.sub('The straps fall away.', 3);
-      await rev.say('r_run');
-      g.player.enabled = true; g.flashAllowed = true; g.player.flashOn = false;
-      // they count. You run.
-      c.objective('RUN. Find Dale. (They are counting to fifty.)');
-      for (let n = 1; n <= 50; n++) { g.hud.extra = 'THEY ARE COUNTING: ' + n; g.hud.dirty = true; await c.sleep(0.55); }
-      g.hud.extra = ''; g.hud.dirty = true;
-      c.flags.counted = true;
-    } },
-    { spawn: [-11, 1.5, -Math.PI / 2], obj: 'Find a key. Grandpa bet on the barn.', async run(c) {
-      const g = c.g; g.player.enabled = true; g.flashAllowed = true; g.audio.ambience('amb1', 0.1); crickets(c);
-      for (const id of ['reverend', 'mama', 'doll', 'grandpa']) if (c.cast?.[id]) c.cast[id].visible = false;
-      const gp = actor(c, 'grandpa', 9.6, 7.6, 0, 'idle'); gp.faceTo(1.2, 9.3);
-      const mama = actor(c, 'mama', 13.2, 3, -Math.PI / 2, 'idle');
-      brother(c, 37, -9.4); doll(c, 20, 0);
-      c.brother.work = chopWork(37, -9.4, Math.PI, 37, -8); c.brother.set('work'); c.dollH.set('patrol');
-      // barks from the porch and the living room
-      let t = 15; c.onUpdate(dt => { t -= dt; if (t > 0 || g.dying) return; t = 25 + Math.random() * 20; const h = c.head(); if (Math.hypot(h.x - 13, h.z - 3) < 30) mama.say(pick(['m_comeout', 'm_find'])); else if (Math.hypot(h.x - 9, h.z - 7) < 14) gp.say('g_bet'); });
-      await c.until(() => c.has('keys'));
-      c.objective('The cellar door is in the house, west end of the hall. Dale is down there.');
-      await c.until(() => c.head().x < -29);
-    } },
-    { spawn: [-31.6, 0, Math.PI / 2], obj: 'Find Dale.', async run(c) {
-      const g = c.g; g.player.inventory.add('keys'); g.audio.ambience('amb1', 0.1);
-      const dale = actor(c, 'dale', -48, 7.6, 0, 'sad_pose');
-      if (!c.brother) { brother(c, -36, 0, { sight: 8 }); c.brother.set('idle'); c.brother.enabled = false; g.after(40, () => { if (c.alive && c.brother) { c.brother.enabled = true; c.brother.set('patrol'); c.sfx('door1', -31, 1.5, 0, { vol: 0.9 }); } }); }
-      await c.reach(-47, 3.5, 2.6);
-      dale.faceTo(c.head().x, c.head().z);
-      await dale.say('dl_cage');
-      const it = c.interact(c.cageDoor, 'unlock the cage', () => { }, { range: 2.2 });
-      await c.used(it); c.removeInteract(it); c.sfx('door3', -48, 1, 4.4); c.cageDoor.rotation.y = 1.3; c.cageDoor.position.x = -48.6; c.cageCol.on = false;
-      c.flags.daleFree = true;
-    } },
-    { spawn: [-46, 3, Math.PI], obj: 'Get Dale out. Through the yard, to the gate (east).', async run(c) {
-      const g = c.g; g.audio.ambience('amb1', 0.1);
-      const dale = c.cast?.dale || actor(c, 'dale', -47, 2.5, 0, 'sad_pose');
-      c.cageDoor.rotation.y = 1.3; c.cageDoor.position.x = -48.6; c.cageCol.on = false;
-      c.gate.chain.visible = false; c.gate.col.on = false; c.gate.mesh.rotation.y = 1.4; c.gate.mesh.position.set(46.6, 1, 1.1);
-      if (!c.brother) brother(c, 20, -8);
-      if (!c.dollH) doll(c, 30, 8);
-      c.brother.set('patrol'); c.dollH.set('patrol');
-      const f = follower(c, dale); f.start();
-      dale.say('dl_go');
-      await c.until(() => c.head().x > 47);
     } },
   ],
 };
 
-// ================================================================== 4. THE CORN
-const corn = {
-  title: 'THE CORN', sub: 'Dawn. The road is on the other side of the field.',
-  atmosphere: {},
+// ================================================================== 3. THE PLAIN
+const LINE_X = -4;
+const plain = {
+  title: 'THE PLAIN', sub: 'A line of the dead, walking. It has no front and no end.', caught: 'THE HERDER TOOK YOU',
   build(c) {
-    look(c, 'dawn'); buildCompound(c); c.trim = null; buildCorn(c);
-    c.gate.chain.visible = false; c.gate.col.on = false; c.gate.mesh.rotation.y = 1.4; c.gate.mesh.position.set(46.6, 1, 1.1);
-    c.g.hunters = [];
-    // the field has no nav graph; he comes straight through the corn
-    const N = []; for (let x = 44; x <= 112; x += 6) for (let z = -30; z <= 30; z += 6) N.push([x, z]);
-    const E = []; const w = Math.round((112 - 44) / 6) + 1, hh = Math.round(60 / 6) + 1;
-    for (let i = 0; i < w; i++) for (let j = 0; j < hh; j++) { const k = i * hh + j; if (j < hh - 1) E.push([k, k + 1]); if (i < w - 1) E.push([k, k + hh]); }
-    c.cornNav = new (c.nav.constructor)(N, E);
+    hellSky(c, { density: 0.028, mid: '#4a0a06', bottom: '#b03010' }); tickFlesh(c);
+    const ground = surf('burned_ground_01', { size: 5, color: 0x8a6a60 }); c.floor(-60, -110, 60, 70, ground);
+    particles(c, { n: 700, area: 40, rise: false, size: 0.1, speed: 1.2 });
+    particles(c, { n: 300, area: 30 });
+    // the line: hundreds walking, out to the horizon in both directions
+    const clip = gltf('XbotLow').animations.find(a => a.name === 'walk'), D = clip ? clip.duration : 1;
+    const poses = [0, 0.25, 0.5, 0.75].map(f => new THREE.InstancedMesh(bakePose('walk', f * D), flesh(), 200));
+    poses.forEach(im => { im.frustumCulled = false; im.userData.shared = true; c.add(im); });
+    const souls = []; for (let i = 0; i < 200; i++) souls.push({ z: 70 - i * 0.9 - rnd(0, 0.3), x: LINE_X + rnd(-0.7, 0.7), ph: rnd(0, 4), s: rnd(0.92, 1.06) });
+    c.onUpdate(dt => {
+      const cnt = [0, 0, 0, 0];
+      for (const s of souls) {
+        s.z -= 0.55 * dt; if (s.z < -110) s.z += 180;
+        const k = Math.floor(c.timeT * 2.2 + s.ph) % 4, im = poses[k];
+        _o.position.set(s.x, 0, s.z); _o.rotation.set(0, 0, 0); _o.scale.setScalar(s.s); _o.updateMatrix(); im.setMatrixAt(cnt[k]++, _o.matrix);
+      }
+      poses.forEach((im, k) => { im.count = cnt[k]; im.instanceMatrix.needsUpdate = true; });
+    });
+    c.flags.souls = souls;
+    // spires, skulls, cages, the hung
+    for (const [x, z, h] of [[12, 30, 24], [-22, 10, 30], [16, -20, 20], [-20, -46, 26], [10, -70, 34], [30, -6, 18]]) place(c, 'tower', x, z, rnd(0, 6.28), h);
+    skullField(c, 40, -30, 30, 60, -80, x => Math.abs(x - LINE_X) < 2.5);
+    for (const [x, z] of [[4, 40], [-12, 22], [6, -4], [-12, -30], [8, -52]]) cage(c, x, rnd(5, 8), z, 1);
+    // the walls of Dis on the horizon
+    const g = place(c, 'gate', LINE_X, -96, 0, 22, { col: false }); tint(g, 0x2a1a1a, 0x1a0200);
+    c.nav = grid(-24, 24, -84, 60, 6);
   },
   stages: [
-    { spawn: [49, 0, -Math.PI / 2], obj: 'Through the corn. East, to the road.', async run(c) {
-      const g = c.g; g.audio.ambience('amb1', 0.08);
-      const dale = actor(c, 'dale', 47.5, 0.8, -Math.PI / 2, 'sad_pose');
-      const f = follower(c, dale); f.start();
-      const bro = brother(c, 44, 2, { nav: c.cornNav, sight: 9, run: 2.15 }); bro.nav = c.cornNav; bro.set('idle'); bro.t = -6;
-      g.after(7, () => { if (!c.alive) return; bro.lastHeard.copy(c.head()).setY(0); bro.set('investigate'); bro.goTo(c.head().x, c.head().z, true); });
-      let yell = 10; c.onUpdate(dt => { yell -= dt; if (yell <= 0) { yell = 1e9; voice(g, 'j_corn', V(c.head().x + 25, 1.6, c.head().z + 15)); } });
-      g.after(25, () => c.alive && dale.say('dl_run'));
-      // the rustle of corn moving near you
-      let r = 0; c.onUpdate(dt => { r -= dt; if (r <= 0 && g.player.moveSpeed > 0.4) { r = 0.4; c.sfx('squish3', c.head().x, 1, c.head().z, { vol: 0.12, rate: 2.5 }); } });
-      await c.until(() => c.head().x > 110);
-    } },
-    { spawn: [111, 0, -Math.PI / 2], obj: '', async run(c) {
-      const g = c.g; g.player.enabled = false; g.hunters.forEach(h => h.enabled = false);
-      const truck = place(c, 'truck', 114, -40, 0, 1.9, { col: false });
-      c.bulb(0, 114, 1.2, -38, 0xfff0d0, 12, 25);
-      c.sfx('door7', 114, 1, -30, { vol: 0.6, rate: 0.4 });
-      await c.until(() => { truck.position.z = Math.min(-2.5, truck.position.z + 7 * c.dt); c.e.points[0].position.set(114, 1.2, truck.position.z + 2.5); return truck.position.z >= -2.5; });
-      const johnny = actor(c, 'johnny', 112.4, -1.5, 0); johnny.faceTo(c.head().x, c.head().z);
-      c.sfx('door2', 113, 1, -1.5, { vol: 0.7 });
-      await c.sleep(1);
-      await johnny.say('j_final');
-      g.engine.setFade(1, 0); await c.sleep(3);
-      c.flags.ending = 'lift';
+    { spawn: [LINE_X, 58, 0], obj: '', async run(c) {
+      const g = c.g; g.flashAllowed = false; g.audio.ambience('amb1', 0.14); g.audio.setDread(0.5); wind(c, 0.2); lament(c, 3); quake(c, 26); warnOnSight(c);
+      const hs = [herder(c, 8, 30), herder(c, -14, -6), herder(c, 6, -40), herder(c, -10, -66)];
+      // inside the line, walking at its pace, you are one of them; the herders do not look twice
+      c.onUpdate(() => { const h = c.head(), inLine = Math.abs(h.x - LINE_X) < 1.4 && g.player.moveSpeed < 1.3; for (const hn of hs) hn.sight = inLine ? 1.2 : 11; });
+      murmurs(c, c.flags.souls.slice(0, 40).filter((_, i) => i % 6 === 0).map(s => [s.x, 0, s.z]), 2.0);
+      await c.sleep(3);
+      await guide(c, 'g_plain');
+      c.objective('Walk with the line to the walls of Dis. Do not run. Do not step out of it.');
+      await c.reach(LINE_X, -82, 5);
     } },
   ],
 };
 
-export const NIGHTS = [lot, ride, supper, corn];
+// ================================================================== 4. DIS
+const dis = {
+  title: 'DIS', sub: 'The burning city. Its graves are open.', caught: 'THE BUTCHER TOOK YOU',
+  build(c) {
+    hellSky(c, { density: 0.035, top: '#0a0102', mid: '#3a0604', bottom: '#801a06', fog: 0x200404 }); tickFlesh(c);
+    canyon(c, -16, 16, 20, -70, 18);
+    const g = place(c, 'gate', 0, 16, Math.PI, 16, { col: false }); tint(g, 0x2a1a1a, 0x120100);
+    // rows of open tombs, each burning, each occupied
+    const stone = surf('rock_wall_08', { size: 2, color: 0x4a3a34 }), fire = new THREE.MeshBasicMaterial({ map: lavaMap(), color: 0xffffff, toneMapped: false });
+    const lying = [], pts = [];
+    for (let z = 6; z > -54; z -= 5) for (const x of [-11, -6, 6, 11]) {
+      if (Math.random() < 0.15) continue; const ry = rnd(-0.15, 0.15);
+      c.box(x - 0.58, 0, z, 0.14, 0.8, 2.4, stone); c.box(x + 0.58, 0, z, 0.14, 0.8, 2.4, stone); c.box(x, 0, z - 1.13, 1.3, 0.8, 0.14, stone); c.box(x, 0, z + 1.13, 1.3, 0.8, 0.14, stone);
+      c.e.colliders.add(x - 0.65, z - 1.2, x + 0.65, z + 1.2, 'low');
+      c.mesh(new THREE.PlaneGeometry(1.0, 2.1).rotateX(-Math.PI / 2), fire, x, 0.25, z);
+      lying.push([x, 0.3, z, ry]); pts.push([x, 0.5, z]);
+      const lid = c.mesh(new THREE.BoxGeometry(1.3, 0.15, 2.4), stone, x + 1.3 * Math.sign(x), 0.4, z + 0.4, 0.3); lid.rotation.z = Math.sign(x) * 0.5;
+    }
+    const im = new THREE.InstancedMesh(bakePose('sad_pose', 0.5), flesh(), lying.length);
+    lying.forEach(([x, y, z, ry], i) => { _o.position.set(x, y + 0.15, z + 0.9); _o.rotation.set(-Math.PI / 2, ry, 0); _o.scale.setScalar(0.95); _o.updateMatrix(); im.setMatrixAt(i, _o.matrix); });
+    im.frustumCulled = false; im.userData.shared = true; c.add(im);
+    c.flags.pts = pts;
+    particles(c, { n: 600, area: 30 });
+    for (const [x, z] of [[-14, -10], [14, -24], [-14, -40], [0, -48]]) cage(c, x, rnd(5, 8), z, 1);
+    // the way down: a pit at the far end, blue cold breathing out of it
+    c.mesh(new THREE.CircleGeometry(3, 24).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x000000 }), 0, 0.03, -64);
+    c.nav = grid(-14, 14, -58, 10, 4);
+  },
+  stages: [
+    { spawn: [0, 12, 0], obj: '', async run(c) {
+      const g = c.g; g.flashAllowed = false; g.audio.ambience('amb1', 0.18); g.audio.setDread(0.6); lament(c, 2.2); quake(c, 28); warnOnSight(c);
+      glow(c, 0, -8, 2, -20, 0xff5010, 8, 18); glow(c, 1, 8, 2, -40, 0xff5010, 8, 18);
+      murmurs(c, c.flags.pts, 2.6);
+      // the butcher works on someone who will not stay dead
+      const bt = new Actor(g, 'torturer'); let t = 0;
+      const h = new Hunter(g, { actor: bt, nav: c.nav, walk: 0.9, run: 2.2, sight: 10, hearing: 9, fov: 110, voice: ['c_grunt3', 'c_troll2'] });
+      h.place(-1.2, -26, -Math.PI / 2); h.hideSpots = []; g.hunters.push(h);
+      h.work = { x: -1.2, z: -26, yaw: -Math.PI / 2, anim: 'slice', tick(dt) { t -= dt; if (t <= 0) { t = 1.1 + Math.random(); g.audio.play(pick(['wet1', 'wet4', 'meat3', 'meat6', 'thud3']), V(-2.2, 1, -26), { vol: 0.7, ref: 2.5 }); } } };
+      h.set('work');
+      const sp = g.onSpotted; g.onSpotted = hn => { if (hn === h) { bt.play('scream', 0.1, 1, true); g.after(1.4, () => h.state === 'chase' && bt.play('run')); } sp && sp(hn); };
+      const v = actor(c, 'victim', -2.4, -26, Math.PI / 2, 'sad_pose');
+      v.root.rotation.z = 0.0; let vt = 4; c.onUpdate(dt => { vt -= dt; if (vt <= 0) { vt = rnd(5, 9); c.sfx(pick(['c_scream1', 'c_hurt4', 'c_hurt5']), -2.4, 1, -26, { vol: 0.55, ref: 3 }); } });
+      await c.sleep(3);
+      await guide(c, 'g_dis');
+      c.objective('Cross the city. There is a way down at the far end.');
+      await c.reach(0, -64, 2.6);
+    } },
+  ],
+};
+
+// ================================================================== 5. THE ICE
+const ice = {
+  title: 'THE ICE', sub: 'The bottom of everything.', caught: 'TAKEN',
+  build(c) {
+    hellSky(c, { top: '#000004', mid: '#0a1020', bottom: '#2a3448', fog: 0x0a1018, density: 0.04, hemi: 0.35 });
+    c.e.setAtmosphere({ fog: 0x0a1018, density: 0.04, hemi: 0.35, hemiSky: 0x8090c0, hemiGround: 0x101420, sun: 0.4 }); c.e.sun.color.set(0x90a8ff);
+    tickFlesh(c);
+    // the frozen: lying just under the surface, faces up, as far as you can see
+    c.mesh(new THREE.PlaneGeometry(160, 160).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x05080c, roughness: 1 }), 0, -1.6, -30);
+    const under = []; for (let i = 0; i < 320; i++) under.push([rnd(-30, 30), -0.9, rnd(12, -75), rnd(0, 6.28)]);
+    const im = new THREE.InstancedMesh(bakePose('sad_pose', 0.5), flesh('frozen'), under.length);
+    under.forEach(([x, y, z, r], i) => { _o.position.set(x, y, z); _o.rotation.set(-Math.PI / 2 + rnd(-0.3, 0.3), 0, r); _o.scale.setScalar(rnd(0.9, 1.05)); _o.updateMatrix(); im.setMatrixAt(i, _o.matrix); });
+    im.frustumCulled = false; im.userData.shared = true; c.add(im);
+    const iceM = new THREE.MeshStandardMaterial({ color: 0x8fb0d0, roughness: 0.08, metalness: 0.1, transparent: true, opacity: 0.72, envMapIntensity: 1.5, depthWrite: false });
+    c.mesh(new THREE.PlaneGeometry(160, 160).rotateX(-Math.PI / 2), iceM, 0, 0, -30);
+    // some are frozen standing, only their heads above the ice
+    const necks = []; for (let i = 0; i < 40; i++) { const x = rnd(-14, 14), z = rnd(8, -50); if (Math.abs(x) < 1.6) continue; necks.push([x, -1.5, z, rnd(0, 6.28)]); }
+    crowd(c, necks, 'idle', 0.3, 'frozen'); c.flags.pts = necks.filter((_, i) => i % 3 === 0);
+    // snow, not fire
+    particles(c, { n: 900, area: 30, rise: false, color: 0xd0e0ff, size: 0.05, speed: 0.15 });
+    // the one at the very bottom, frozen to the waist, still chewing
+    c.flags.giant = true;
+  },
+  stages: [
+    { spawn: [0, 8, 0], obj: '', async run(c) {
+      const g = c.g; g.flashAllowed = false; g.audio.ambience(null); g.audio.setDread(0.25); wind(c, 0.45);
+      const d = new Actor(g, 'demon'); d.height = 26; d.model.scale.multiplyScalar(26 / 2.4); d.place(0, -70, 0, -13); d.play('idle', 0.3, 0.25); c.onUpdate(dt => d.update(dt));
+      d.model.traverse(o => { if (o.isMesh && o.material) { o.material = o.material.clone(); o.material.color.multiply(new THREE.Color(0x8898b0)); } });
+      glow(c, 0, 0, 14, -66, 0x6080ff, 6, 40, false);
+      let chew = 3; c.onUpdate(dt => { chew -= dt; if (chew <= 0) { chew = rnd(3, 6); c.sfx(pick(['c_eat1', 'c_eat2', 'c_eat3', 'meat2', 'squish4']), 0, 12, -74, { vol: 0.5, ref: 12, rate: 0.55 }); } });
+      murmurs(c, c.flags.pts.map(([x, y, z]) => [x, 0, z]), 2.2);
+      await c.sleep(4);
+      await guide(c, 'g_ice');
+      c.objective('Walk to the bottom.');
+      await c.reach(0, -44, 5);
+      ending(c); g.audio.setDread(0.1);
+      c.sfx('d_roar3', 0, 14, -74, { vol: 0.5, ref: 12, rate: 0.5 });
+      await c.sleep(3);
+      d.faceTo(c.head().x, c.head().z);
+      await c.sleep(2);
+      await guide(c, 'g_end');
+      c.flags.ending = 'again';
+      await c.sleep(1);
+    } },
+  ],
+};
+
+export const NIGHTS = [gate, river, plain, dis, ice];
 export const ENDINGS = {
-  lift: () => ({ title: 'THE END', text: 'Dale got in the truck first. He was so grateful.\n\nJohnny drove with the radio up, singing along, all the way back down Route 9, past the museum, past the ride, up the long dirt road to a house where the porch light was on and someone had set two more places at the table.\n\nPURE FEAR\n\nVoices: ElevenLabs. Characters: Sketchfab artists (see CREDITS.md).' }),
+  again: () => ({ title: 'PURE FEAR', text: 'You wake. You forget.\n\nTomorrow you will walk down again.\nEveryone does.\n\nVoices: ElevenLabs. Models: Sketchfab artists and Poly Haven (see CREDITS.md).' }),
 };

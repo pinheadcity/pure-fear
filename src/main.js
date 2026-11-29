@@ -66,9 +66,8 @@ class Game {
     const e = this.engine; e.setAtmosphere({ fog: 0x030202, density: 0.12, hemi: 0.04 });
     const ctx = this.ctx = new Ctx(this, { stages: [] });
     ctx.mesh(new THREE.PlaneGeometry(30, 30).rotateX(-Math.PI / 2), surf('dirty_tiles', { size: 1.6, rough: 0.5 }));
-    ctx.prop('BarberShopChair_01', 0, 0, -3.2, 0); ctx.decal('pool', 0, 0, -3.2, 2.4);
-    ctx.body(-1.6, -5, { tag: String(4096 + this.save.d.restores) }); ctx.body(1.7, -5.6, { tag: String(4095 + this.save.d.restores) });
-    ctx.bulb(0, 0, 2.3, -3.2, 0xffa060, 3.5, 7);
+    ctx.decal('pool', 0, 0, -3.2, 2.4); ctx.body(-1.6, -5); ctx.body(1.7, -5.6);
+    ctx.bulb(0, 0, 2.3, -3.2, 0xff5020, 3.5, 7);
     this.player.teleportTo(0, 0, 0); e.setFade(0);
     this.audio.ambience('amb1', 0.3);
     this.mainMenu();
@@ -81,7 +80,7 @@ class Game {
     items.push({ label: 'CHAPTERS', fn: () => this.panel.show({ title: 'CHAPTERS', items: [...NIGHTS.map((n, i) => ({ label: `${i + 1}. ${n.title}`, disabled: !(unlockAll || i < s.unlocked), fn: () => this.loadNight(i, 0) })), { label: 'BACK', fn: () => this.mainMenu() }], top: 140 }, false) });
     items.push({ label: 'OPTIONS', fn: () => this.optionsMenu(() => this.mainMenu()) });
     if (xr) items.push({ label: 'EXIT VR', fn: () => this.engine.renderer.xr.getSession()?.end() });
-    this.panel.show({ title: 'PURE FEAR', body: `ROUTE 9, OCTOBER 1977\nTimes caught: ${s.restores}\nPoint and pull the trigger. Hold both grips 2s to pause.`, items, top: 260, footer: 'adults only. headphones. turn the lights off.' });
+    this.panel.show({ title: 'PURE FEAR', body: `A DESCENT THROUGH HELL, IN FIVE CIRCLES\nTimes taken: ${s.restores}\nPoint and pull the trigger. Hold both grips 2s to pause.`, items, top: 260, footer: 'adults only. headphones. turn the lights off.' });
   }
   optionsMenu(back) {
     const S = this.settings, w = () => this.save.write();
@@ -137,7 +136,7 @@ class Game {
         const st = this.save.d.story || {}, E = (ENDINGS[this.ctx?.flags?.ending] || Object.values(ENDINGS)[0])(st, this.save.d.restores);
         return this.panel.show({ title: E.title, body: E.text, items: [{ label: 'MENU', fn: () => { this.engine.setFade(0); this.toMenu(); } }], top: 760 }, true);
       }
-      this.panel.show({ title: NIGHTS[i].title, body: `Copies processed so far: ${4096 + this.save.d.restores}\n\nNext: ${NIGHTS[i + 1].title}`, items: [{ label: 'CONTINUE', fn: () => this.loadNight(i + 1, 0) }, { label: 'MENU', fn: () => { this.engine.setFade(0); this.toMenu(); } }], top: 400 }, true);
+      this.panel.show({ title: NIGHTS[i].title, body: `Further down.\n\nNext: ${NIGHTS[i + 1].title}`, items: [{ label: 'CONTINUE', fn: () => this.loadNight(i + 1, 0) }, { label: 'MENU', fn: () => { this.engine.setFade(0); this.toMenu(); } }], top: 400 }, true);
     });
   }
   stairs(x, z, yaw) {
@@ -175,7 +174,7 @@ class Game {
     this.audio.play('sting2', null, { vol: 0.55 });
     this.after(0.7, () => { this.audio.play(['thud1', 'thud4'], null, { vol: 0.85 }); this.engine.setFade(0.85, 0x2a0000); this.engine.fade = 0.85; });
     this.after(1.2, () => { this.audio.play('rip1', null, { vol: 0.6, offset: 2 + Math.random() * 10, dur: 2.5 }); this.audio.play(['wet1', 'wet6', 'meat4'], null, { vol: 0.7 }); });
-    this.after(2.2, () => { this.engine.setFade(1, 0x000000); this.hud.msg('BROTHER GOT YOU', 3.5, 'warn'); });
+    this.after(2.2, () => { this.engine.setFade(1, 0x000000); this.hud.msg(NIGHTS[this.nightIndex]?.caught || 'TAKEN', 3.5, 'warn'); });
     this.after(5, () => { this.dying = false; this.loadNight(this.nightIndex, this.ctx?.stage || 0); });
   }
   // ---------- frame ----------

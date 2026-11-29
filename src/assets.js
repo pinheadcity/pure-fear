@@ -6,7 +6,7 @@ import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 const texLoader = new THREE.TextureLoader();
 const gltfLoader = new GLTFLoader();
 import { VO_IDS } from './lines.js';
-export const CHARS = ['clown', 'reverend', 'mama', 'doll', 'dale', 'victim', 'butcher', 'grandpa', 'carcass', 'station', 'pump', 'car', 'truck', 'echair'];
+export const CHARS = ['reverend', 'mama', 'doll', 'dale', 'victim', 'butcher', 'carcass', 'pigdemon', 'thinker', 'skulls', 'tower', 'bigskull', 'boat', 'gate'];
 const ROUGH = new Set(['decrepit_wallpaper', 'dirty_tiles', 'dirty_concrete', 'rusty_metal_02', 'rusty_corrugated_iron', 'wood_planks_dirt', 'weathered_planks', 'worn_cracked_plaster', 'dirt_floor', 'muddy_tracks', 'dirty_carpet', 'metal_grate_rusty', 'wood_peeling_paint_weathered', 'peeling_painted_wall', 'denim_fabric', 'brown_leather']);
 const texCache = new Map(), matCache = new Map(), gltfCache = new Map(), sndCache = new Map();
 
@@ -18,6 +18,7 @@ export const SOUNDS = [
   'c_breath', 'c_snore', 'c_scream1', 'c_scream2', 'c_hurt2', 'c_hurt3', 'c_hurt4', 'c_hurt5', 'c_cough1', 'c_cough2', 'c_cough3',
   'c_grunt1', 'c_grunt3', 'c_grunt4', 'c_grunt5', 'c_eat1', 'c_eat2', 'c_eat3', 'c_eat4', 'c_troll1', 'c_troll2', 'c_troll3',
   'c_barking1', 'c_barking2', 'c_howl', 'c_nose', 'c_spit1', 'c_weird1', 'c_weird3',
+  'd_roar1', 'd_roar2', 'd_roar3', 'd_monster1', 'd_monster4', 'd_monster6', 'd_howl', 'd_weird2', 'd_weird4',
 ];
 export const MODELS = ['BarberShopChair_01', 'WoodenTable_01', 'Barrel_01', 'wooden_bucket_01', 'bolt_cutters_01', 'crowbar_01', 'wooden_axe', 'rusted_hacksaw',
   'sledgehammer_01', 'hanging_industrial_lamp', 'Rockingchair_01', 'Television_01', 'wooden_crate_01', 'propane_tank', 'painted_wooden_cabinet', 'old_gas_mask',
