@@ -22,7 +22,7 @@ class Game {
     this.input = new Input(this.engine); this.dialogue = new Dialogue(this); this.input.crouchButton = this.settings.crouchButton;
     this.player = new Player(this);
     this.hud = new HUD(this); this.panel = new Panel(this); this.reader = new Reader(this); this.vignette = new Vignette(this);
-    this.state = 'title'; this.ctx = null; this.timers = []; this.hunters = []; this.watchers = []; this.flashAllowed = true; this.flashDim = 1;
+    this.state = 'title'; this.ctx = null; this.timers = []; this.hunters = []; this.watchers = []; this.flashAllowed = false; this.flashDim = 1;
     this.raycaster = new THREE.Raycaster(); this.dying = false; this.hidden = null; this.dread = 0; this.trail = []; this.trailT = 0;
     this.clock = new THREE.Clock(); this.nightIndex = 0; this.hudPrompt = null; this._rayDist = 2;
     // the slats you see through when hiding
@@ -55,7 +55,7 @@ class Game {
     if (this.ctx) this.ctx.dispose(); this.ctx = null;
     for (const h of [...this.hunters, ...this.watchers]) for (const e of h.ch?.extras || []) e.mesh.removeFromParent();
     this.engine.clearWorld(); this.hunters = []; this.watchers = []; this.timers.length = 0;
-    this.player.floorCheck = null; this.player.ground = null; this.player.holdY = false; this.player.enabled = true; this.flashAllowed = true; this.flashDim = 1; this.player.inventory.clear();
+    this.player.floorCheck = null; this.player.ground = null; this.player.holdY = false; this.player.enabled = true; this.flashAllowed = false; this.flashDim = 1; this.player.inventory.clear();
     this.onSpotted = null; this.dialogue.stop(); this.audio.birds(false); this.player.speed = 1.6; this.hud.subtitle = ''; this.hud.subT = 0;
     this.panel.hide(); this.modal = null; this.reader.hide(); this.exitHide(true); this.dread = 0; this.audio.setDread(0); this.audio.heartRate = 0; this.audio.ambience(null);
     this.engine.fadeMesh.material.color.set(0); this.hudPrompt = null;

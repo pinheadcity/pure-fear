@@ -41,9 +41,10 @@ export class Player {
   }
   update(dt, inp) {
     const e = this.e, s = this.g.settings, st = inp.state;
-    const gy = this.ground ? (e.headPos(_h), this.ground(_h.x, _h.z)) : 0;
-    if (e.xr) { const base = this.g.settings.seated ? 0.45 : 0, ty = base - (st.crouch ? 0.55 : 0) + gy; if (!this.falling && !this.holdY) e.rig.position.y += (ty - e.rig.position.y) * Math.min(1, dt * 8); }
-    else if (!this.falling && !this.holdY) e.rig.position.y += (gy - e.rig.position.y) * Math.min(1, dt * 10);
+    // smoothed terrain height: averaged over a metre so small bumps never jolt the camera
+    let gy = 0; if (this.ground) { e.headPos(_h); const G = this.ground; gy = (G(_h.x, _h.z) * 2 + G(_h.x + 0.7, _h.z) + G(_h.x - 0.7, _h.z) + G(_h.x, _h.z + 0.7) + G(_h.x, _h.z - 0.7)) / 6; }
+    if (e.xr) { const base = this.g.settings.seated ? 0.45 : 0, ty = base - (st.crouch ? 0.55 : 0) + gy; if (!this.falling && !this.holdY) e.rig.position.y += (ty - e.rig.position.y) * Math.min(1, dt * 4); }
+    else if (!this.falling && !this.holdY) e.rig.position.y += (gy - e.rig.position.y) * Math.min(1, dt * 4);
     if (!e.xr) { const target = st.crouch ? 1.05 : 1.65; e.camera.position.y += (target - e.camera.position.y) * Math.min(1, dt * 8); }
     let moved = 0;
     if (this.enabled) {

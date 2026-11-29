@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { Actor, voice } from './cast.js';
 import { SOULS } from './lines.js';
-import { crowdReal, rnd, fbm2, ridged, smooth, hellSky, terrain, rocks, pitWall, plume, fire, particles, lava, crowd, tickFlesh, chain, worms, swarm, wind, fireRoar, buzz, gnash, rumble } from './hell.js';
+import { crowdReal, realMat, rnd, fbm2, ridged, smooth, hellSky, terrain, rocks, pitWall, plume, fire, particles, lava, crowd, tickFlesh, chain, worms, swarm, wind, fireRoar, buzz, gnash, rumble } from './hell.js';
 import { textCanvas, canvasTex } from './textures.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -26,7 +26,7 @@ function lament(c, every = 4, far = [8, 25]) {
     c.sfx(pick(['moan1', 'moan2', 'moan3', 'moan4', 'moan5', 'c_hurt2', 'c_hurt3', 'c_hurt4', 'c_hurt5', 'c_cough2']), h.x + Math.cos(a) * d, h.y - 1, h.z + Math.sin(a) * d, { vol: rnd(0.2, 0.45), ref: 4, rate: rnd(0.7, 1.0) }); });
 }
 function glow(c, i, x, y, z, color = 0xff5a18, intensity = 6, dist = 14, flicker = true) {
-  const p = c.e.points[i]; p.position.set(x, y, z); p.color.set(color); p.intensity = intensity; p.distance = dist; p.decay = 1.2;
+  intensity *= 10; const p = c.e.points[i]; p.position.set(x, y, z); p.color.set(color); p.intensity = intensity; p.distance = dist; p.decay = 1.2;
   if (flicker) c.onUpdate(() => { p.intensity = intensity * (0.85 + 0.15 * Math.sin(c.timeT * 7.3) * Math.sin(c.timeT * 3.1)); });
   return p;
 }
@@ -39,14 +39,51 @@ function farLight(c, x, y, z, color, size) {
 // scatter helper: n points in a region that pass keep()
 function scatter(n, x0, x1, z0, z1, keep = () => true) { const out = []; let k = 0; while (out.length < n && k++ < n * 20) { const x = rnd(x0, x1), z = rnd(z0, z1); if (keep(x, z)) out.push([x, z]); } return out; }
 function still(c) { c.g.player.enabled = false; }
+// give a live cast member the look of the damned
+function taint(a, kind) { a.model.traverse(o => { if (o.isMesh && o.material) o.material = realMat(o.material, kind); }); return a; }
+const _f = new THREE.Vector3(), _d = new THREE.Vector3();
+// is this point inside the player's view?
+function seen(c, p, cone = 0.5) { const h = c.head(); c.e.headDir(_f); _f.y = 0; _f.normalize(); _d.set(p.x - h.x, 0, p.z - h.z); const l = _d.length(); return l < 0.6 || _f.dot(_d) / l > cone; }
+// One of the dead follows you. Every time you look away it is closer. When you finally turn and it is
+// right behind you, it stares; look away again and it is gone, far back, starting over.
+function stalker(c, id, kind, { far = 18, near = 1.4, shrink = 0.7, wait = 1.4 } = {}) {
+  const g = c.g, a = taint(actor(c, id, 0, 400, 0, 'sad_pose'), kind); a.visible = false;
+  let d = far, t = 0, met = false, quiet = 3, on = false;
+  const put = () => { const h = c.head(); c.e.headDir(_f); _f.y = 0; _f.normalize(); const ang = Math.atan2(-_f.x, -_f.z) + rnd(-0.7, 0.7);
+    const x = h.x + Math.sin(ang) * d, z = h.z + Math.cos(ang) * d; a.place(x, z, 0, c.ground ? c.ground(x, z) : 0); a.faceTo(h.x, h.z); a.play('sad_pose', 0); a.visible = true; };
+  c.onUpdate(dt => {
+    if (!on || g.dying) return; const h = c.head(), dist = Math.hypot(a.pos.x - h.x, a.pos.z - h.z);
+    if (a.visible && seen(c, a.pos)) {
+      t = 0; a.faceTo(h.x, h.z);
+      if (dist < near * 1.6 && !met) { met = true; a.play('idle', 0.2); c.sfx('sting1', a.head.x, a.head.y, a.head.z, { vol: 0.3 }); g.audio.breath(a.head, 0.5, 2); }
+      return;
+    }
+    t += dt; quiet -= dt;
+    if (a.visible && dist < 4 && quiet <= 0) { quiet = rnd(4, 8); Math.random() < 0.5 ? g.audio.whisper(a.head, 2, 0.35) : g.audio.breath(a.head, 0.35, 2); }
+    if (t > wait || dist > far * 1.6) { t = 0; d = met ? far : Math.max(near, d * shrink); met = false; put(); }
+  });
+  return { actor: a, start() { on = true; put(); }, stop() { on = false; a.visible = false; } };
+}
+// It only moves while you are not looking at it.
+function crawler(c, a, { speed = 1.5, onCatch }) {
+  let on = false, lock = 0;
+  c.onUpdate(dt => {
+    if (!on || c.g.dying) return; lock -= dt; const h = c.head(), dx = h.x - a.pos.x, dz = h.z - a.pos.z, dist = Math.hypot(dx, dz);
+    if (seen(c, a.pos, 0.35) || lock > 0) { a.play('idle', 0.15, 0.0001); a.faceTo(h.x, h.z); return; }
+    const mv = Math.min(dist, speed * dt); a.pos.x += dx / dist * mv; a.pos.z += dz / dist * mv; a.pos.y = c.ground(a.pos.x, a.pos.z); a.faceTo(h.x, h.z); a.play('walk', 0.2, 1.2);
+    if (dist < 1.1) { lock = 4; onCatch && onCatch(); }
+  });
+  return { start() { on = true; }, get on() { return on; } };
+}
 
 // ================================================================== 1. OUTER DARKNESS
 const H1 = (x, z) => 4.5 * fbm2(x / 55, z / 55) + 1.6 * fbm2(x / 14 + 9, z / 14) + 0.25 * fbm2(x / 3, z / 3) - 0.8 * smooth(14, 2, Math.abs(x - 5 * Math.sin(z / 30)));
 const dark = {
   title: 'OUTER DARKNESS', sub: 'You do not remember dying. Nobody does.', caught: 'FALLEN',
   build(c) {
-    hellSky(c, { top: '#000000', mid: '#020101', bottom: '#160402', fog: 0x030101, density: 0.04, hemi: 0.6, hemiSky: 0x6a3020, hemiGround: 0x060303 });
+    hellSky(c, { top: '#000000', mid: '#020101', bottom: '#160402', fog: 0x030101, density: 0.04, hemi: 0.9, hemiSky: 0x7a3828, hemiGround: 0x060303 });
     tickFlesh(c);
+    c.e.sun.intensity = 0.7; c.e.sun.color.set(0xff3a14); c.e.sun.position.set(0, 14, -120); // the far fire: a dim red key light
     terrain(c, H1, { x0: -90, x1: 90, z0: -150, z1: 50, tex: 'moon_dusted_02', size: 7, color: 0x5a4e4a });
     const path = (x, z) => Math.abs(x - 5 * Math.sin(z / 30)) > 2.5;
     rocks(c, [...scatter(70, -60, 60, -140, 40, path).map(([x, z]) => [x, z, rnd(0.3, 1.8)]), ...scatter(14, -70, 70, -140, 30, (x) => Math.abs(x) > 14).map(([x, z]) => [x, z, rnd(3, 8), undefined, 0.3])]);
@@ -69,9 +106,8 @@ const dark = {
       // weeping, and teeth grinding, close by in the dark
       let gt = 3; c.onUpdate(dt => { gt -= dt; if (gt > 0) return; gt = rnd(1.5, 4); const h = c.head(), a = rnd(0, 6.28), d = rnd(2, 7); gnash(c, h.x + Math.cos(a) * d, h.y - 0.4, h.z + Math.sin(a) * d, rnd(0.1, 0.22)); });
       murmurs(c, c.flags.near.filter((_, i) => i % 3 === 0), 2.6);
-      const a = actor(c, 'victim', -2.6, 8, Math.PI / 2, 'sad_pose'), b = actor(c, 'mama', 3.4, -36, -Math.PI / 2, 'sad_pose'), d = actor(c, 'doll', -3.8, -78, Math.PI / 2, 'idle');
-      c.onUpdate(() => { for (const p of [a, b, d]) if (c.near(p.pos.x, p.pos.z, 4)) p.faceTo(c.head().x, c.head().z); });
-      murmurs(c, [[-2.6, 8], [3.4, -36], [-3.8, -78]], 3.5);
+      const s1 = stalker(c, 'victim', 'shade'), s2 = stalker(c, 'mama', 'shade', { far: 24, wait: 2.2 });
+      c.until(() => c.head().z < 28).then(() => s1.start()); c.until(() => c.head().z < -45).then(() => s2.start());
       await c.sleep(3);
       await verse(c, 'v_job');
       c.objective('Walk toward the fire.');
@@ -93,7 +129,8 @@ const pit = {
   build(c) {
     hellSky(c, { top: '#020100', mid: '#120604', bottom: '#2a0c06', fog: 0x0a0402, density: 0.03, hemi: 0.85, hemiSky: 0xa04a28, hemiGround: 0x0a0404 });
     tickFlesh(c);
-    terrain(c, H2, { x0: -90, x1: 90, z0: -120, z1: 60, seg: 1.5, tex: 'dark_rock', size: 5, color: 0xb0a49e, hole: (x, z) => Math.hypot(x - PX, z - PZ) < PR - 0.2 });
+    c.e.sun.intensity = 0.9; c.e.sun.color.set(0xff4a1a); c.e.sun.position.set(0, 25, -90);
+    terrain(c, H2, { x0: -90, x1: 90, z0: -120, z1: 60, seg: 1.5, tex: 'dark_rock', size: 5, color: 0xb0a49e, rim: { x: PX, z: PZ, r: PR }, hole: (x, z) => Math.hypot(x - PX, z - PZ) < PR - 1.6 });
     pitWall(c, PX, PZ, PR, PR * 0.75, -1.3, 200, { color: 0x9a8a84 });
     // rim stones and the rock field
     const rim = []; for (let i = 0; i < 46; i++) { const a = i / 46 * 6.28 + rnd(-0.05, 0.05), r = PR + rnd(0.6, 3); rim.push([PX + Math.cos(a) * r, PZ + Math.sin(a) * r, rnd(0.5, 1.6)]); }
@@ -116,7 +153,7 @@ const pit = {
     const edge = [];
     for (let i = 0; i < 40; i++) { const a = rnd(0, 6.28), r = PR + rnd(2, 12); if (Math.abs(Math.cos(a)) < 0.25 && Math.sin(a) > 0) continue; edge.push([PX + Math.cos(a) * r, 0, PZ + Math.sin(a) * r, Math.atan2(-Math.cos(a), -Math.sin(a)), rnd(0.92, 1.05)]); }
     crowdReal(c, edge.slice(0, 24), { kind: 'burnt' }); crowd(c, edge.slice(24), 'sad_pose', 0.5, 'burnt'); c.flags.edge = edge.map(([x, , z]) => [x, z]);
-    c.swarm = swarm(c, PX, -12, PZ, { n: 1400, r: 30, h: 26 });
+    c.swarm = swarm(c, PX, -12, PZ, { n: 2200, r: 30, h: 26 });
   },
   stages: [
     { spawn: [0, 50, 0], obj: '', async run(c) {
@@ -132,7 +169,10 @@ const pit = {
       await c.until(() => Math.hypot(c.head().x - PX, c.head().z - PZ) < PR + 6);
       // something comes up out of the smoke
       still(c); rumble(c, PX, -20, PZ, 0.8);
-      for (let k = 0; k <= 80; k++) { c.swarm.set(k / 80); if (bz) bz.gain.value = 0.32 * k / 80; await c.sleep(0.08); }
+      for (let k = 0; k <= 60; k++) { c.swarm.set(k / 60); if (bz) bz.gain.value = 0.3 * k / 60; await c.sleep(0.08); }
+      // they come up over the edge and around you
+      const sw = c.swarm.mesh.position, from = sw.clone(); let u = 0;
+      c.onUpdate(dt => { u = Math.min(1, u + dt * 0.25); const h = c.head(); sw.lerpVectors(from, h, u); sw.y -= 2 * (1 - u); c.swarm.mesh.material.uniforms.R.value = 30 - 27.5 * u; if (bz) bz.gain.value = 0.3 + 0.2 * u; });
       await verse(c, 'v_seek');
       await c.sleep(2);
       // and the ground gives way
@@ -175,6 +215,7 @@ const gehenna = {
     crowd(c, heaps.filter((_, i) => i % 2), 'idle', 0.3, 'burnt', { lie: true });
     crowd(c, heaps.filter((_, i) => !(i % 2)), 'sad_pose', 0.5, 'raw', { lie: true });
     worms(c, wormPts, { n: 1800, spread: 0.5 });
+    c.flags.wake = [tops[0][0] + 1.2, tops[0][2]];
     c.flags.heaps = heaps.filter((_, i) => i % 6 === 0).map(([x, , z]) => [x, z]);
     // fire that is not quenched
     for (const [x, z] of scatter(12, -10, 10, GZ0 + 6, 40, floor)) fire(c, x, z, rnd(0.8, 1.6));
@@ -190,7 +231,16 @@ const gehenna = {
       g.player.floorCheck = (x, z) => c.ground(x, z) > -25;
       let ft = 1; c.onUpdate(dt => { ft -= dt; if (ft <= 0) { ft = 5; const h = c.head(); const near = c.flags.heaps.find(([x, z]) => Math.hypot(x - h.x, z - h.z) < 8); if (near) g.audio.flies(V(near[0], c.ground(near[0], near[1]) + 0.6, near[1]), 0.12); } });
       murmurs(c, c.flags.heaps, 2.6);
-      const v = actor(c, 'victim', MEANDER(-24) + 3, -24, -Math.PI / 2, 'sad_pose'), m = actor(c, 'mama', MEANDER(-58) - 3.2, -58, Math.PI / 2, 'sad_pose');
+      const v = actor(c, 'doll', MEANDER(-24) + 3, -24, -Math.PI / 2, 'idle'), m = actor(c, 'mama', MEANDER(-58) - 3.2, -58, Math.PI / 2, 'sad_pose');
+      taint(m, 'raw');
+      // one of the burnt gets up off a heap and comes after you
+      const top = c.flags.wake, cr = taint(actor(c, 'victim', top[0], top[1], 0, 'sad_pose'), 'burnt');
+      const crawl = crawler(c, cr, { onCatch: () => {
+        const h = c.head(); g.player.enabled = false; cr.faceTo(h.x, h.z); c.sfx('c_scream2', cr.head.x, cr.head.y, cr.head.z, { vol: 0.7, ref: 0.6 }); voice(g, 's_take', cr.head, 1.3);
+        g.engine.setFade(0.75, 0x300000);
+        g.after(2.2, () => { g.engine.setFade(0); g.player.enabled = true; c.e.headDir(_f); const x = h.x - _f.x * 16, z = h.z - _f.z * 16; cr.place(x, z, 0, c.ground(x, z)); });
+      } });
+      c.until(() => c.head().z < top[1] - 4).then(() => { c.sfx('wet3', top[0], 1, top[1], { vol: 0.6 }); c.sfx('c_hurt4', top[0], 1, top[1], { vol: 0.5 }); crawl.start(); });
       fire(c, MEANDER(-24) + 4.2, -24.5, 0.8, { smoke: false });
       murmurs(c, [[v.pos.x, v.pos.z], [m.pos.x, m.pos.z]], 3.5);
       // the rich man, at the very edge, in the flame, looking across
@@ -244,9 +294,18 @@ const lake = {
       await c.sleep(3);
       await verse(c, 'v_book');
       c.objective('Go down to the shore.');
-      await c.until(() => c.head().z < 8);
+      // they see you coming, and they wade out of the fire toward you
+      const waders = [['mama', -5, -34], ['dale', 2, -30], ['victim', 7, -38], ['doll', -1, -42]].map(([id, x, z]) => { const a = taint(actor(c, id, x, z, 0, 'walk', 0), 'burnt'); a.pos.y = LY - 1.2; return a; });
+      let grabbed = false;
+      c.onUpdate(dt => {
+        if (c.head().z > 18 || grabbed) return; const h = c.head();
+        for (const a of waders) { const dx = h.x - a.pos.x, dz = h.z - a.pos.z, l = Math.hypot(dx, dz); if (l < 1.0) { grabbed = true; c.flags.grab = a; break; }
+          const sp = 0.55 * dt; a.pos.x += dx / l * sp; a.pos.z += dz / l * sp; a.pos.y = Math.max(LY - 1.2, Math.min(c.ground(a.pos.x, a.pos.z), a.pos.y + dt * 0.25)); if (c.ground(a.pos.x, a.pos.z) < LY) a.pos.y = Math.min(a.pos.y, LY - 0.9); a.faceTo(h.x, h.z); a.play('walk', 0.3, 0.7); }
+      });
+      await c.until(() => c.head().z < 8 || grabbed);
       await verse(c, 'v_smoke');
-      await c.until(() => c.head().z < -14 || c.ground(c.head().x, c.head().z) < LY + 0.6);
+      await c.until(() => grabbed || c.head().z < -14 || c.ground(c.head().x, c.head().z) < LY + 0.6);
+      grabbed = true; if (c.flags.grab) { const a = c.flags.grab; voice(g, 's_take', a.head, 1.4); a.play('idle', 0.1); }
       // cast in
       still(c); g.player.holdY = true; g.audio.setDread(0.8); c.sfx('sting2', undefined, 0, 0, { vol: 0.3 });
       c.onUpdate(dt => { const r = g.engine.rig; r.position.z -= dt * 0.6; r.position.y -= dt * 0.25; });

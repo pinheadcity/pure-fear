@@ -29,11 +29,14 @@ export function hellSky(c, { top = '#050102', mid = '#1a0503', bottom = '#4a1006
 
 // ---------------------------------------------------------------- terrain
 // h(x, z) -> height. Becomes the floor the player walks on. hole(x, z) cuts triangles away.
-export function terrain(c, h, { x0 = -120, x1 = 120, z0 = -120, z1 = 120, seg = 2, tex = 'burned_ground_01', size = 6, color = 0xffffff, hole = null } = {}) {
+export function terrain(c, h, { x0 = -120, x1 = 120, z0 = -120, z1 = 120, seg = 2, tex = 'burned_ground_01', size = 6, color = 0xffffff, hole = null, rim = null } = {}) {
   const nx = Math.ceil((x1 - x0) / seg), nz = Math.ceil((z1 - z0) / seg);
   const pos = new Float32Array((nx + 1) * (nz + 1) * 3), uv = new Float32Array((nx + 1) * (nz + 1) * 2), idx = [];
   for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) {
-    const k = j * (nx + 1) + i, x = x0 + i * seg, z = z0 + j * seg, y = h(x, z);
+    let x = x0 + i * seg, z = z0 + j * seg; const k = j * (nx + 1) + i;
+    // rim: vertices inside a circle are pulled onto it, so the edge of a hole is a clean curve, not a sawtooth
+    if (rim) { const dx = x - rim.x, dz = z - rim.z, r = Math.hypot(dx, dz); if (r < rim.r) { const f = rim.r / Math.max(r, 1e-3); x = rim.x + dx * f; z = rim.z + dz * f; } }
+    const y = h(x, z);
     pos.set([x, y, z], k * 3); uv.set([x / size, (z - y * 0.6) / size], k * 2);
   }
   for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
@@ -95,25 +98,31 @@ function puff() {
   g.putImageData(im, 0, 0); puffTex = canvasTex(cv); return puffTex;
 }
 // a rising column. fire: additive, yellow->red. smoke: dark, normal blend.
-export function plume(c, x, y, z, { n = 60, h = 12, w = 2, size = 3, speed = 1.5, fire = false, color = 0x1a1210, color2, alpha = 0.5, spread = 1 } = {}) {
+// Billboards: camera-facing quads built per eye in view space (WebXR-safe, unlike gl_PointSize sprites,
+// which pop out at the edge of the view and clamp in size on the Quest).
+const QUAD = (() => { const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-0.5, -0.5, 0, 0.5, -0.5, 0, 0.5, 0.5, 0, -0.5, 0.5, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]); return g; })();
+function billboards(c, n, mat) {
+  const g = new THREE.InstancedBufferGeometry(); g.index = QUAD.index; g.setAttribute('position', QUAD.attributes.position);
   const seed = new Float32Array(n * 3); for (let i = 0; i < n; i++) seed.set([Math.random(), Math.random() * 6.28, Math.random()], i * 3);
-  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3)); geo.setAttribute('seed', new THREE.BufferAttribute(seed, 3));
+  g.setAttribute('seed', new THREE.InstancedBufferAttribute(seed, 3)); g.instanceCount = n;
+  const me = new THREE.Mesh(g, mat); me.frustumCulled = false; c.add(me); c.onUpdate(() => { mat.uniforms.uT.value = c.timeT; }); return me;
+}
+const BB = `vec4 mv = viewMatrix * modelMatrix * vec4(p, 1.0); float ca = cos(seed.y * 3.0 + uT * 0.2 * (seed.z - 0.5)), sa = sin(seed.y * 3.0 + uT * 0.2 * (seed.z - 0.5));
+  mv.xy += mat2(ca, -sa, sa, ca) * position.xy * sz; gl_Position = projectionMatrix * mv; vUv = position.xy + 0.5;`;
+// a rising column. fire: additive, yellow->red. smoke: dark, normal blend. size in metres.
+export function plume(c, x, y, z, { n = 60, h = 12, w = 2, size = 3, speed = 1.5, fire = false, color = 0x1a1210, color2, alpha = 0.5, spread = 1 } = {}) {
   const m = new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, blending: fire ? THREE.AdditiveBlending : THREE.NormalBlending,
-    uniforms: { uT: { value: 0 }, map: { value: puff() }, c1: { value: new THREE.Color(fire ? 0xffd070 : color) }, c2: { value: new THREE.Color(color2 ?? (fire ? 0xa01800 : color)) }, H: { value: h }, W: { value: w }, S: { value: size }, SP: { value: speed }, A: { value: alpha }, SPR: { value: spread }, scale: { value: 600 } },
-    vertexShader: `attribute vec3 seed; uniform float uT, H, W, S, SP, SPR, scale; varying float vL, vA;
+    uniforms: { uT: { value: 0 }, map: { value: puff() }, c1: { value: new THREE.Color(fire ? 0xffd070 : color) }, c2: { value: new THREE.Color(color2 ?? (fire ? 0xa01800 : color)) }, H: { value: h }, W: { value: w }, S: { value: size * 1.2 }, SP: { value: speed }, A: { value: alpha }, SPR: { value: spread } },
+    vertexShader: `attribute vec3 seed; uniform float uT, H, W, S, SP, SPR; varying float vL, vA; varying vec2 vUv;
       void main(){ float life = fract(uT * SP / H + seed.x); vL = life; vA = seed.z;
-        float r = W * (0.25 + life * SPR) * (0.4 + seed.z); vec3 p = position + vec3(cos(seed.y + life * 2.0) * r, life * H, sin(seed.y + life * 2.0) * r);
-        p.x += sin(uT * 0.3 + seed.y) * life * W * 0.6;
-        vec4 mv = modelViewMatrix * vec4(p, 1.0); gl_Position = projectionMatrix * mv;
-        gl_PointSize = min(512.0, S * (0.5 + life * 1.5) * scale / -mv.z); }`,
-    fragmentShader: `uniform sampler2D map; uniform vec3 c1, c2; uniform float A; varying float vL, vA;
-      void main(){ vec2 uv = gl_PointCoord; float s = sin(vA * 6.28), co = cos(vA * 6.28); uv = mat2(co, -s, s, co) * (uv - 0.5) + 0.5;
-        vec4 t = texture2D(map, uv); float a = t.a * A * smoothstep(0.0, 0.12, vL) * (1.0 - smoothstep(0.55, 1.0, vL));
-        gl_FragColor = vec4(mix(c1, c2, smoothstep(0.0, 0.6, vL)) * (0.7 + 0.3 * vA), a); }` });
-  const pts = new THREE.Points(geo, m); pts.position.set(x, y, z); pts.frustumCulled = false; pts.renderOrder = fire ? 6 : 5; c.add(pts);
-  c.onUpdate(() => { m.uniforms.uT.value = c.timeT; });
-  return pts;
+        float r = W * (0.25 + life * SPR) * (0.4 + seed.z); vec3 p = vec3(cos(seed.y + life * 2.0) * r, life * H, sin(seed.y + life * 2.0) * r);
+        p.x += sin(uT * 0.3 + seed.y) * life * W * 0.6; float sz = S * (0.5 + life * 1.5);
+        ${BB} }`,
+    fragmentShader: `uniform sampler2D map; uniform vec3 c1, c2; uniform float A; varying float vL, vA; varying vec2 vUv;
+      void main(){ vec4 t = texture2D(map, vUv); float a = t.a * A * smoothstep(0.0, 0.12, vL) * (1.0 - smoothstep(0.55, 1.0, vL));
+        if (a < 0.004) discard; gl_FragColor = vec4(mix(c1, c2, smoothstep(0.0, 0.6, vL)) * (0.7 + 0.3 * vA), a); }` });
+  const me = billboards(c, n, m); me.position.set(x, y, z); me.renderOrder = fire ? 6 : 5; return me;
 }
 // a fire on the ground: flames + smoke
 export function fire(c, x, z, s = 1, { smoke = true, y } = {}) {
@@ -125,18 +134,17 @@ export function fire(c, x, z, s = 1, { smoke = true, y } = {}) {
 
 // ---------------------------------------------------------------- embers rising / ash falling (around the head)
 export function particles(c, { n = 600, area = 24, rise = true, color = 0xff7a20, size = 0.12, speed = 1.4, additive = true } = {}) {
-  const pos = new Float32Array(n * 3), vel = new Float32Array(n);
-  for (let i = 0; i < n; i++) { pos[i * 3] = (Math.random() - 0.5) * area; pos[i * 3 + 1] = Math.random() * 14; pos[i * 3 + 2] = (Math.random() - 0.5) * area; vel[i] = (0.4 + Math.random()) * speed; }
-  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  const { c: cv, g } = textCanvas(32, 32); const gr = g.createRadialGradient(16, 16, 0, 16, 16, 16); gr.addColorStop(0, 'rgba(255,240,200,1)'); gr.addColorStop(0.3, 'rgba(255,140,40,0.9)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, 32, 32);
-  const m = new THREE.PointsMaterial({ map: canvasTex(cv), color, size, transparent: true, depthWrite: false, blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending, sizeAttenuation: true, toneMapped: false });
-  const p = new THREE.Points(geo, m); p.frustumCulled = false; c.add(p);
-  c.onUpdate(dt => {
-    const h = c.head(); p.position.set(h.x, h.y - 4, h.z); const a = geo.attributes.position.array;
-    for (let i = 0; i < n; i++) { const k = i * 3; if (rise) { a[k + 1] += vel[i] * dt; a[k] += Math.sin(c.timeT + i) * dt * 0.3; if (a[k + 1] > 14) a[k + 1] = 0; } else { a[k + 1] -= vel[i] * dt; a[k] += Math.sin(c.timeT * 0.5 + i) * dt * 0.2; if (a[k + 1] < 0) { a[k + 1] = 14; a[k] = (Math.random() - 0.5) * area; a[k + 2] = (Math.random() - 0.5) * area; } } }
-    geo.attributes.position.needsUpdate = true;
-  });
-  return p;
+  const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending,
+    uniforms: { uT: { value: 0 }, uC: { value: new THREE.Vector3() }, AR: { value: area }, SP: { value: speed * (rise ? 1 : -1) }, sz0: { value: size }, col: { value: new THREE.Color(color) } },
+    vertexShader: `attribute vec3 seed; uniform float uT, AR, SP, sz0; uniform vec3 uC; varying vec2 vUv; varying float vF;
+      void main(){ float sp = SP * (0.4 + seed.z);
+        float y = fract(seed.z * 7.13 + uT * sp / 14.0) * 14.0;
+        vec3 w = vec3(seed.x * AR, 0.0, fract(seed.y / 6.28 + seed.z * 3.1) * AR) + vec3(sin(uT * 0.5 + seed.y) * 0.4, 0.0, 0.0);
+        vec3 p = vec3(uC.x + (fract((w.x - uC.x) / AR) - 0.5) * AR, uC.y - 4.0 + y, uC.z + (fract((w.z - uC.z) / AR) - 0.5) * AR);
+        vF = smoothstep(0.0, 1.5, y) * (1.0 - smoothstep(12.0, 14.0, y)); float sz = sz0;
+        ${BB} }`,
+    fragmentShader: `uniform vec3 col; varying vec2 vUv; varying float vF; void main(){ float d = length(vUv - 0.5) * 2.0; float a = (1.0 - smoothstep(0.0, 1.0, d)) * vF; if (a < 0.01) discard; gl_FragColor = vec4(col * (1.0 + 2.0 * (1.0 - d)), a); }` });
+  const me = billboards(c, n, m); c.onUpdate(() => m.uniforms.uC.value.copy(c.head())); return me;
 }
 
 // ---------------------------------------------------------------- lava (animated, self-lit)
@@ -246,17 +254,15 @@ export function worms(c, pts, { n = 400, spread = 0.6 } = {}) {
 
 // ---------------------------------------------------------------- locusts (a swarm out of the pit)
 export function swarm(c, x, y, z, { n = 900, r = 14, h = 20 } = {}) {
-  const seed = new Float32Array(n * 3); for (let i = 0; i < n; i++) seed.set([Math.random(), Math.random() * 6.28, Math.random()], i * 3);
-  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3)); geo.setAttribute('seed', new THREE.BufferAttribute(seed, 3));
-  const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uT: { value: 0 }, R: { value: r }, H: { value: h }, K: { value: 0 }, scale: { value: 600 } },
-    vertexShader: `attribute vec3 seed; uniform float uT, R, H, K, scale; varying float vA;
-      void main(){ float t = uT * (0.6 + seed.z) + seed.y; float rr = R * (0.2 + seed.x) * K;
-        vec3 p = position + vec3(cos(t) * rr + sin(t * 3.1 + seed.y) * 1.5, (seed.x * H + sin(t * 2.0) * 2.0) * K - (1.0 - K) * 20.0, sin(t * 1.3) * rr + cos(t * 2.7) * 1.5);
-        vec4 mv = modelViewMatrix * vec4(p, 1.0); gl_Position = projectionMatrix * mv; vA = seed.z; gl_PointSize = min(64.0, 0.06 * scale / -mv.z); }`,
-    fragmentShader: `varying float vA; void main(){ vec2 d = gl_PointCoord - 0.5; if (dot(d, d) > 0.25) discard; gl_FragColor = vec4(vec3(0.03 + vA * 0.04, 0.025, 0.015), 0.95); }` });
-  const p = new THREE.Points(geo, m); p.position.set(x, y, z); p.frustumCulled = false; c.add(p); p.visible = false;
-  c.onUpdate(() => { m.uniforms.uT.value = c.timeT; });
-  return { points: p, set(k) { m.uniforms.K.value = k; p.visible = k > 0.001; }, get k() { return m.uniforms.K.value; } };
+  const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uT: { value: 0 }, R: { value: r }, H: { value: h }, K: { value: 0 } },
+    vertexShader: `attribute vec3 seed; uniform float uT, R, H, K; varying vec2 vUv; varying float vA;
+      void main(){ float t = uT * (0.6 + seed.z) + seed.y; float rr = R * (0.15 + seed.x) * K;
+        vec3 p = vec3(cos(t) * rr + sin(t * 3.1 + seed.y) * 1.2, (seed.x - 0.3) * H * K + sin(t * 2.0) * 1.5 - (1.0 - K) * 25.0, sin(t * 1.3) * rr + cos(t * 2.7) * 1.2);
+        vA = seed.z; float sz = 0.14 + 0.08 * seed.z; float fl = abs(sin(uT * 60.0 + seed.y * 10.0));
+        vec4 mv = viewMatrix * modelMatrix * vec4(p, 1.0); mv.xy += vec2(position.x * (1.0 + fl * 1.5), position.y * 0.5) * sz; gl_Position = projectionMatrix * mv; vUv = position.xy + 0.5; }`,
+    fragmentShader: `varying vec2 vUv; varying float vA; void main(){ vec2 d = vUv - 0.5; if (dot(d, d) > 0.25) discard; gl_FragColor = vec4(vec3(0.22 + vA * 0.12, 0.1, 0.05), 1.0); }` });
+  const me = billboards(c, n, m); me.position.set(x, y, z); me.visible = false;
+  return { mesh: me, set(k) { m.uniforms.K.value = k; me.visible = k > 0.001; }, get k() { return m.uniforms.K.value; } };
 }
 
 // ---------------------------------------------------------------- sound beds
@@ -284,11 +290,11 @@ export function rumble(c, x, y, z, vol = 0.5) { c.sfx(['d_roar1', 'd_roar2', 'd_
 
 // ---------------------------------------------------------------- the damned, up close: real scanned people, frozen and instanced
 const realMats = new Map();
-function realMat(src, kind) {
+export function realMat(src, kind) {
   const key = src.uuid + kind; if (realMats.has(key)) return realMats.get(key);
   const m = src.clone(); m.envMapIntensity = 0.2; m.roughness = 0.9; m.metalness = 0;
   const col = {
-    shade: 'float l = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)); diffuseColor.rgb = vec3(l) * vec3(0.32, 0.29, 0.27) * (0.7 + 0.6 * fbm(vP * 12.0)); float crack = 0.0, big = 0.0;',
+    shade: 'float l = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)); diffuseColor.rgb = vec3(l) * vec3(0.55, 0.5, 0.47) * (0.7 + 0.6 * fbm(vP * 12.0)); float crack = 0.0, big = 0.0;',
     burnt: 'float n = fbm(vP * 6.0), big = fbm(vP * 2.0 + 3.0); float crack = (1.0 - smoothstep(0.0, 0.025, abs(n - 0.5))) * smoothstep(0.45, 0.7, big); diffuseColor.rgb *= mix(vec3(0.06, 0.045, 0.04), vec3(0.55, 0.42, 0.38), smoothstep(0.35, 0.75, fbm(vP * 3.0 + 7.0)));',
     raw: 'float big = fbm(vP * 3.0), crack = 0.0; diffuseColor.rgb *= mix(vec3(0.5, 0.12, 0.1), vec3(0.9, 0.55, 0.5), big);',
   }[kind];
