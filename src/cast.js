@@ -8,10 +8,7 @@ import { LINES } from './lines.js';
 
 // height in metres; own: name map to the model's own clips (otherwise Mixamo clips are retargeted)
 export const CAST = {
-  ferryman: { file: 'reverend', h: 2.0 },
   mama: { file: 'mama', h: 1.7 }, doll: { file: 'doll', h: 1.63, own: { idle: 'Take 001' } }, dale: { file: 'dale', h: 1.8 }, victim: { file: 'victim', h: 1.62 },
-  torturer: { file: 'butcher', h: 2.1, own: { idle: 'Butcher_Idle', walk: 'Butcher_Walk', run: 'Butcher_Run', swing: 'Butcher_SwingAttack_1', slice: 'Butcher_SliceAttack', scream: 'Butcher_Scream' }, only: true },
-  demon: { file: 'pigdemon', h: 2.4, own: { idle: 'Take 001', walk: 'Take 001', run: 'Take 001' }, only: true },
 };
 
 const _v = new THREE.Vector3();
@@ -78,4 +75,24 @@ export function voice(game, id, pos, vol = 1.2) {
   if (L) game.hud.sub(`${L.who}:  ${L.text}`, dur + 0.5, L.color);
   if (buf) game.audio.play('vo_' + id, pos || null, { vol, ref: 3, jitter: 0 });
   return new Promise(res => game.after(dur + 0.25, res));
+}
+
+// Freeze a cast member in a pose and keep only the mesh: realistic, textured static bodies that can be
+// instanced by the dozen (the crowds of the damned). Returns [{ geo, mat }] with feet at y = 0, facing +z.
+const bakeCache = {};
+export function bakeActor(game, id, clip = 'sad_pose', t = 0.5) {
+  const key = id + clip + t; if (bakeCache[key]) return bakeCache[key];
+  const a = new Actor(game, id, { scene: new THREE.Scene() }); a.root.rotation.y = 0;
+  a.play(clip, 0); a.update(0.001); a.update(t); a.root.updateMatrixWorld(true);
+  const parts = [], v = new THREE.Vector3(); let minY = 1e9;
+  a.model.traverse(o => {
+    if (!o.isSkinnedMesh) return; const g = o.geometry, p = g.attributes.position, pos = new Float32Array(p.count * 3);
+    for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); o.applyBoneTransform(i, v); v.applyMatrix4(o.matrixWorld); pos[i * 3] = v.x; pos[i * 3 + 1] = v.y; pos[i * 3 + 2] = v.z; if (v.y < minY) minY = v.y; }
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    if (g.attributes.uv) geo.setAttribute('uv', g.attributes.uv); if (g.index) geo.setIndex(g.index);
+    parts.push({ geo, mat: o.material });
+  });
+  for (const pt of parts) { pt.geo.translate(0, -minY, 0); pt.geo.computeVertexNormals(); }
+  a.root.removeFromParent();
+  return bakeCache[key] = parts;
 }

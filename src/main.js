@@ -55,7 +55,7 @@ class Game {
     if (this.ctx) this.ctx.dispose(); this.ctx = null;
     for (const h of [...this.hunters, ...this.watchers]) for (const e of h.ch?.extras || []) e.mesh.removeFromParent();
     this.engine.clearWorld(); this.hunters = []; this.watchers = []; this.timers.length = 0;
-    this.player.floorCheck = null; this.player.enabled = true; this.flashAllowed = true; this.flashDim = 1; this.player.inventory.clear();
+    this.player.floorCheck = null; this.player.ground = null; this.player.holdY = false; this.player.enabled = true; this.flashAllowed = true; this.flashDim = 1; this.player.inventory.clear();
     this.onSpotted = null; this.dialogue.stop(); this.audio.birds(false); this.player.speed = 1.6; this.hud.subtitle = ''; this.hud.subT = 0;
     this.panel.hide(); this.modal = null; this.reader.hide(); this.exitHide(true); this.dread = 0; this.audio.setDread(0); this.audio.heartRate = 0; this.audio.ambience(null);
     this.engine.fadeMesh.material.color.set(0); this.hudPrompt = null;
@@ -80,7 +80,7 @@ class Game {
     items.push({ label: 'CHAPTERS', fn: () => this.panel.show({ title: 'CHAPTERS', items: [...NIGHTS.map((n, i) => ({ label: `${i + 1}. ${n.title}`, disabled: !(unlockAll || i < s.unlocked), fn: () => this.loadNight(i, 0) })), { label: 'BACK', fn: () => this.mainMenu() }], top: 140 }, false) });
     items.push({ label: 'OPTIONS', fn: () => this.optionsMenu(() => this.mainMenu()) });
     if (xr) items.push({ label: 'EXIT VR', fn: () => this.engine.renderer.xr.getSession()?.end() });
-    this.panel.show({ title: 'PURE FEAR', body: `A DESCENT THROUGH HELL, IN FIVE CIRCLES\nTimes taken: ${s.restores}\nPoint and pull the trigger. Hold both grips 2s to pause.`, items, top: 260, footer: 'adults only. headphones. turn the lights off.' });
+    this.panel.show({ title: 'PURE FEAR', body: `OUTER DARKNESS · THE PIT · GEHENNA · THE LAKE OF FIRE\nTimes taken: ${s.restores}\nPoint and pull the trigger. Hold both grips 2s to pause.`, items, top: 260, footer: 'adults only. headphones. turn the lights off.' });
   }
   optionsMenu(back) {
     const S = this.settings, w = () => this.save.write();

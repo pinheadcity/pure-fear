@@ -10,6 +10,7 @@ export class Player {
     this.snapCooldown = 0; this.lastHead = new THREE.Vector3(); this.headVel = new THREE.Vector3();
     this.inventory = new Set(); this.held = null;
     this.enabled = true; this.batteryDrain = 1 / 12; this.fallY = 0; this.falling = 0;
+    this.ground = null; // fn(x,z) -> terrain height
     this.floorCheck = null; // fn(x,z) -> bool, if set, leaving floor = fall
     // teleport arc
     this.tpMarker = new THREE.Mesh(new THREE.RingGeometry(0.15, 0.22, 24).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x88aacc, fog: false }));
@@ -28,7 +29,7 @@ export class Player {
       e.rig.rotation.y = 0; e.rig.position.set(x, 0, z); this.g.input.yaw = yaw; this.g.input.pitch = 0;
       cam.position.set(0, 1.65, 0); cam.rotation.set(0, yaw, 0, 'YXZ');
     }
-    e.rig.position.y = this.g.settings.seated && e.xr ? 0.45 : 0;
+    e.rig.position.y = (this.g.settings.seated && e.xr ? 0.45 : 0) + (this.ground ? this.ground(x, z) : 0);
     e.rig.updateMatrixWorld(true);
     this.lastHead.copy(e.headPos(_v)); this.falling = 0;
   }
@@ -40,7 +41,9 @@ export class Player {
   }
   update(dt, inp) {
     const e = this.e, s = this.g.settings, st = inp.state;
-    if (e.xr) { const base = this.g.settings.seated ? 0.45 : 0, ty = base - (st.crouch ? 0.55 : 0); if (!this.falling) e.rig.position.y += (ty - e.rig.position.y) * Math.min(1, dt * 8); }
+    const gy = this.ground ? (e.headPos(_h), this.ground(_h.x, _h.z)) : 0;
+    if (e.xr) { const base = this.g.settings.seated ? 0.45 : 0, ty = base - (st.crouch ? 0.55 : 0) + gy; if (!this.falling && !this.holdY) e.rig.position.y += (ty - e.rig.position.y) * Math.min(1, dt * 8); }
+    else if (!this.falling && !this.holdY) e.rig.position.y += (gy - e.rig.position.y) * Math.min(1, dt * 10);
     if (!e.xr) { const target = st.crouch ? 1.05 : 1.65; e.camera.position.y += (target - e.camera.position.y) * Math.min(1, dt * 8); }
     let moved = 0;
     if (this.enabled) {

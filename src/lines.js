@@ -1,16 +1,17 @@
 // Voiced lines (ElevenLabs). id -> speaker, caption, caption colour. Audio: assets/vo/<id>.ogg
-const G = '#d8c8a8', I = '#ff6a30', S = '#b8a8a0';
+// The narrator reads only Scripture (King James Version, public domain).
+const N = '#d8c8a8', R = '#ff9a60', S = '#b8a8a0';
 export const LINES = {
-  g_gate: { who: 'THE GUIDE', color: G, text: 'This is the gate. Read the words above it, if you must. Then walk through. Everyone does.' },
-  g_river: { who: 'THE GUIDE', color: G, text: 'Sit. The ferryman does not wait. And do not let them take hold of the boat.' },
-  g_reach: { who: 'THE GUIDE', color: G, text: 'They reach for anyone who passes. They think you can carry them across. You cannot.' },
-  g_plain: { who: 'THE GUIDE', color: G, text: 'The plain. They walk it forever, in a line that has no front. Keep your head down. The herders watch for anyone who walks out of step.' },
-  g_seen: { who: 'THE GUIDE', color: G, text: 'It has seen you. Move. Now.' },
-  g_dis: { who: 'THE GUIDE', color: G, text: 'The city of Dis. The fires in the graves never go out. Neither do the ones lying in them.' },
-  g_ice: { who: 'THE GUIDE', color: G, text: 'This is the bottom. It is not fire. It was never fire. It is cold, and it is quiet, and it is forever.' },
-  g_end: { who: 'THE GUIDE', color: G, text: 'Now you have seen it. Tomorrow you will wake, and you will forget. And the day after that, you will walk down again. Everyone does.' },
-  i_way: { who: 'THE GATE', color: I, text: 'Through me, the way into the suffering city. Through me, the way into eternal pain. Through me, the way among the lost.' },
-  i_hope: { who: 'THE GATE', color: I, text: 'Abandon every hope... you who enter.' },
+  v_job: { who: 'JOB 10:22', color: N, text: 'A land of darkness, as darkness itself; and of the shadow of death, without any order, and where the light is as darkness.' },
+  v_dark: { who: 'MATTHEW 8:12', color: N, text: 'Cast out into outer darkness: there shall be weeping and gnashing of teeth.' },
+  v_pit: { who: 'REVELATION 9:2', color: N, text: 'And he opened the bottomless pit; and there arose a smoke out of the pit, as the smoke of a great furnace.' },
+  v_seek: { who: 'REVELATION 9:6', color: N, text: 'And in those days shall men seek death, and shall not find it; and shall desire to die, and death shall flee from them.' },
+  v_worm: { who: 'MARK 9:44', color: N, text: 'Where their worm dieth not, and the fire is not quenched.' },
+  v_gulf: { who: 'LUKE 16:26', color: N, text: 'Between us and you there is a great gulf fixed.' },
+  v_book: { who: 'REVELATION 20:15', color: N, text: 'And whosoever was not found written in the book of life was cast into the lake of fire.' },
+  v_smoke: { who: 'REVELATION 14:11', color: N, text: 'And the smoke of their torment ascendeth up for ever and ever: and they have no rest day nor night.' },
+  v_end: { who: 'JUDE 1:13', color: N, text: 'To whom is reserved the blackness of darkness for ever.' },
+  r_rich: { who: 'THE RICH MAN', color: R, text: 'Father Abraham, have mercy on me! Send Lazarus, that he may dip the tip of his finger in water, and cool my tongue; for I am tormented in this flame.' },
   s_help: { who: 'A SOUL', color: S, text: 'Help me.' }, s_take: { who: 'A SOUL', color: S, text: 'Take me with you!' }, s_burn: { who: 'A SOUL', color: S, text: 'It burns. It always burns.' },
   s_sorry: { who: 'A SOUL', color: S, text: 'I\'m sorry. I\'m sorry. I\'m so sorry.' }, s_long: { who: 'A SOUL', color: S, text: 'How long has it been?' }, s_look: { who: 'A SOUL', color: S, text: 'Don\'t look at me.' },
   s_kids: { who: 'A SOUL', color: S, text: 'Please. Please, I have children.' }, s_mean: { who: 'A SOUL', color: S, text: 'I didn\'t mean it. I didn\'t mean any of it.' },
