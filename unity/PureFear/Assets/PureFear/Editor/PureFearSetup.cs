@@ -16,7 +16,7 @@ namespace PureFear.EditorTools {
     const string R = "Assets/PureFear/Resources", SET = "Assets/PureFear/Settings", SCENE = "Assets/PureFear/Main.unity";
     static readonly (string id, float h)[] CAST = { ("mama", 1.7f), ("dale", 1.8f), ("doll", 1.63f) };
 
-    [MenuItem("Pure Fear/1. Set Up Everything", priority = 1)]
+    [UnityEditor.MenuItem("Pure Fear/1. Set Up Everything", priority = 1)]
     public static void SetUpEverything() {
       Step("render pipeline", RenderPipeline);
       Step("materials", Materials);
@@ -36,7 +36,7 @@ namespace PureFear.EditorTools {
       if (!rd) { rd = ScriptableObject.CreateInstance<UniversalRendererData>(); var ppd = AssetDatabase.LoadAssetAtPath<PostProcessData>("Packages/com.unity.render-pipelines.universal/Runtime/Data/PostProcessData.asset"); if (ppd) rd.postProcessData = ppd; AssetDatabase.CreateAsset(rd, SET + "/Renderer.asset"); }
       var a = AssetDatabase.LoadAssetAtPath<UniversalRenderPipelineAsset>(SET + "/URP.asset");
       if (!a) { a = UniversalRenderPipelineAsset.Create(rd); AssetDatabase.CreateAsset(a, SET + "/URP.asset"); }
-      a.msaaSampleCount = 4; a.supportsHDR = false; a.renderScale = 1; a.shadowDistance = 30; a.supportsCameraDepthTexture = false; a.supportsCameraOpaqueTexture = false;
+      a.msaaSampleCount = 4; a.supportsHDR = false; a.renderScale = 1; a.supportsCameraDepthTexture = false; a.supportsCameraOpaqueTexture = false;
       EditorUtility.SetDirty(a);
       GraphicsSettings.defaultRenderPipeline = a;
       for (int i = 0; i < QualitySettings.names.Length; i++) { QualitySettings.SetQualityLevel(i, false); QualitySettings.renderPipeline = a; }
@@ -102,7 +102,7 @@ namespace PureFear.EditorTools {
       PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, "com.pinheadcity.purefear");
       PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);
       PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
-      PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel32;
+      PlayerSettings.Android.minSdkVersion = (AndroidSdkVersions)32;
       PlayerSettings.colorSpace = ColorSpace.Linear;
       PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.Android, false); PlayerSettings.SetGraphicsAPIs(BuildTarget.Android, new[] { GraphicsDeviceType.Vulkan });
       EditorUserBuildSettings.androidBuildSubtarget = MobileTextureSubtarget.ASTC;
@@ -143,7 +143,7 @@ namespace PureFear.EditorTools {
       EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(SCENE, true) };
     }
 
-    [MenuItem("Pure Fear/2. Build APK for Quest", priority = 2)]
+    [UnityEditor.MenuItem("Pure Fear/2. Build APK for Quest", priority = 2)]
     public static void Build() {
       if (EditorUserBuildSettings.activeBuildTarget != BuildTarget.Android) EditorUserBuildSettings.SwitchActiveBuildTarget(BuildTargetGroup.Android, BuildTarget.Android);
       Directory.CreateDirectory("Builds");
