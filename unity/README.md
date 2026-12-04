@@ -34,7 +34,23 @@ On a PC with no headset, Play runs a desktop version (WASD, mouse, E use/drag, F
 | Menus | point with the right hand, trigger |
 | Pause | both grips, 2 seconds |
 
-## The four places
+## The Descent: 66 depths (about 666 minutes)
+BEGIN THE DESCENT and keep going down. Each depth is built to take about ten minutes; a clock in the pause menu
+shows your total time in hell, and how long each depth took is logged (Unity Console / adb logcat: "[Pure Fear] depth N took X min").
+
+- **Four hand-built set pieces** (below) stand at depths **1, 22, 44 and 66** (the finale).
+- **The other 62 depths are generated** from their number (the same depth is always the same place):
+  one of eight places out of Scripture: **Sheol** (the dust, Daniel 12:2), **the Ash Plain**, **the Furnace**
+  (Matthew 13:42), **Tophet** (the valley of slaughter, Jeremiah 7:32), **the Chains of Darkness** (2 Peter 2:4),
+  **the Sea of the Dead** (Revelation 20:13), **the Sides of the Pit** (Isaiah 14:15) and **the Worm that Dieth Not**
+  (Isaiah 66:24). Each has two or three trials on the way down: relight cairns in the dark, follow a voice crying out,
+  drag the dead out of a choked pass, cross a channel of fire on crust, go down into a pit and climb out by chain,
+  keep a vigil by a guttering fire while they circle. Then find the way down: a hole in the ground, glowing far below.
+- **It gets worse as you go**: more and faster hunters, the stalker from depth 3, giants in the dark places,
+  the burnt one that moves when unseen every fourth depth, Legion every eleventh.
+- Progress saves at every trial; **DEPTHS REACHED** lets you return to any depth you have reached.
+
+## The four hand-built places (depths 1, 22, 44, 66)
 1. **Outer Darkness**: a black plain. An ember is your only light and it is dying. Find three cairns and give them fire.
    The blind ones hunt by light and sound; cover the ember, move slowly. Giants watch from the edge of sight.
    Something is always behind you.
