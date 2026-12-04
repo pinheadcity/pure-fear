@@ -1,0 +1,154 @@
+using System;
+using System.IO;
+using System.Linq;
+using UnityEditor;
+using UnityEditor.Animations;
+using UnityEditor.Build;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
+using Object = UnityEngine.Object;
+
+namespace PureFear.EditorTools {
+  // One click: Pure Fear > 1. Set Up Everything.  Then: Pure Fear > 2. Build APK for Quest.
+  public static class PureFearSetup {
+    const string R = "Assets/PureFear/Resources", SET = "Assets/PureFear/Settings", SCENE = "Assets/PureFear/Main.unity";
+    static readonly (string id, float h)[] CAST = { ("mama", 1.7f), ("dale", 1.8f), ("doll", 1.63f) };
+
+    [MenuItem("Pure Fear/1. Set Up Everything", priority = 1)]
+    public static void SetUpEverything() {
+      Step("render pipeline", RenderPipeline);
+      Step("materials", Materials);
+      Step("animator + cast prefabs", Cast);
+      Step("player settings", Player);
+      Step("XR (OpenXR, Meta Quest)", XR);
+      Step("scene", Scene);
+      AssetDatabase.SaveAssets();
+      EditorUtility.DisplayDialog("Pure Fear", "Set up complete.\n\nPress Play to test in the editor (with Quest Link for VR), or use Pure Fear > 2. Build APK for Quest.\n\nIf Unity asked to restart for the new Input System, say yes and run this again.", "OK");
+    }
+    static void Step(string name, Action a) { try { a(); Debug.Log("[Pure Fear] " + name + ": done"); } catch (Exception e) { Debug.LogError("[Pure Fear] " + name + " failed: " + e); } }
+
+    // ---------------------------------------------------------------- URP tuned for Quest
+    static void RenderPipeline() {
+      Directory.CreateDirectory(SET);
+      var rd = AssetDatabase.LoadAssetAtPath<UniversalRendererData>(SET + "/Renderer.asset");
+      if (!rd) { rd = ScriptableObject.CreateInstance<UniversalRendererData>(); var ppd = AssetDatabase.LoadAssetAtPath<PostProcessData>("Packages/com.unity.render-pipelines.universal/Runtime/Data/PostProcessData.asset"); if (ppd) rd.postProcessData = ppd; AssetDatabase.CreateAsset(rd, SET + "/Renderer.asset"); }
+      var a = AssetDatabase.LoadAssetAtPath<UniversalRenderPipelineAsset>(SET + "/URP.asset");
+      if (!a) { a = UniversalRenderPipelineAsset.Create(rd); AssetDatabase.CreateAsset(a, SET + "/URP.asset"); }
+      a.msaaSampleCount = 4; a.supportsHDR = false; a.renderScale = 1; a.shadowDistance = 30; a.supportsCameraDepthTexture = false; a.supportsCameraOpaqueTexture = false;
+      EditorUtility.SetDirty(a);
+      GraphicsSettings.defaultRenderPipeline = a;
+      for (int i = 0; i < QualitySettings.names.Length; i++) { QualitySettings.SetQualityLevel(i, false); QualitySettings.renderPipeline = a; }
+    }
+
+    // ---------------------------------------------------------------- materials + generated particle textures
+    static void Materials() {
+      Directory.CreateDirectory(R + "/Materials"); Directory.CreateDirectory(R + "/Textures/Gen");
+      var puff = Tex("puff", (u, v) => { float r = Mathf.Clamp01(1 - Vector2.Distance(new Vector2(u, v), new Vector2(0.5f, 0.5f)) * 2); float n = Mathf.PerlinNoise(u * 6, v * 6) * 0.6f + Mathf.PerlinNoise(u * 13 + 3, v * 13) * 0.4f; return new Color(1, 1, 1, Mathf.Clamp01(Mathf.Pow(r, 1.4f) * (0.4f + n))); });
+      var dot = Tex("dot", (u, v) => { float r = Mathf.Clamp01(1 - Vector2.Distance(new Vector2(u, v), new Vector2(0.5f, 0.5f)) * 2); return new Color(1, 1, 1, r * r); });
+      var halo = Tex("halo", (u, v) => { float r = Mathf.Clamp01(1 - Vector2.Distance(new Vector2(u, v), new Vector2(0.5f, 0.5f)) * 2); return new Color(1, 1, 1, Mathf.Pow(r, 3)); });
+      var flame = Tex("flame", (u, v) => { float x = (u - 0.5f) * 2, y = v; float w = (1 - y) * 0.8f * (0.6f + Mathf.PerlinNoise(u * 5, v * 3) * 0.6f); float a = Mathf.Clamp01(1 - Mathf.Abs(x) / Mathf.Max(0.05f, w)) * Mathf.Clamp01(y * 6) * Mathf.Clamp01((1 - y) * 1.5f); return new Color(1, 1, 1, a); });
+      Mat("FireAdd", "PureFear/Particle", m => { m.SetTexture("_MainTex", flame); m.SetFloat("_Src", 5); m.SetFloat("_Dst", 1); });
+      Mat("EmberAdd", "PureFear/Particle", m => { m.SetTexture("_MainTex", dot); m.SetFloat("_Src", 5); m.SetFloat("_Dst", 1); });
+      Mat("HaloAdd", "PureFear/Particle", m => { m.SetTexture("_MainTex", halo); m.SetFloat("_Src", 5); m.SetFloat("_Dst", 1); });
+      Mat("SmokeAlpha", "PureFear/Particle", m => { m.SetTexture("_MainTex", puff); m.SetFloat("_Src", 5); m.SetFloat("_Dst", 10); });
+      Mat("AshAlpha", "PureFear/Particle", m => { m.SetTexture("_MainTex", dot); m.SetFloat("_Src", 5); m.SetFloat("_Dst", 10); });
+      Mat("Lava", "PureFear/Lava", m => { });
+      Mat("TerrainLit", "Universal Render Pipeline/Terrain/Lit", m => { });
+      Mat("RockLit", "Universal Render Pipeline/Lit", m => { m.SetTexture("_BaseMap", Load("dark_rock_d")); m.SetTexture("_BumpMap", Load("dark_rock_n")); m.EnableKeyword("_NORMALMAP"); m.SetTextureScale("_BaseMap", new Vector2(4, 4)); m.SetColor("_BaseColor", new Color(0.7f, 0.62f, 0.58f)); m.SetFloat("_Smoothness", 0.1f); });
+      Mat("Iron", "Universal Render Pipeline/Lit", m => { m.SetColor("_BaseColor", new Color(0.16f, 0.12f, 0.1f)); m.SetFloat("_Metallic", 0.7f); m.SetFloat("_Smoothness", 0.35f); });
+      Mat("Gold", "Universal Render Pipeline/Lit", m => { m.SetColor("_BaseColor", new Color(0.85f, 0.62f, 0.2f)); m.SetFloat("_Metallic", 1); m.SetFloat("_Smoothness", 0.7f); m.EnableKeyword("_EMISSION"); m.SetColor("_EmissionColor", new Color(0.25f, 0.15f, 0.02f)); });
+      Mat("Chitin", "Universal Render Pipeline/Lit", m => { m.SetColor("_BaseColor", new Color(0.08f, 0.04f, 0.03f)); m.SetFloat("_Smoothness", 0.65f); });
+      Mat("WingCutout", "Universal Render Pipeline/Lit", m => { m.SetFloat("_AlphaClip", 1); m.SetFloat("_Cutoff", 0.3f); m.EnableKeyword("_ALPHATEST_ON"); m.SetFloat("_Cull", 0); m.renderQueue = (int)RenderQueue.AlphaTest; m.SetFloat("_Smoothness", 0.3f); });
+    }
+    static Texture2D Load(string n) => AssetDatabase.LoadAssetAtPath<Texture2D>($"{R}/Textures/{n}.jpg");
+    static Texture2D Tex(string name, Func<float, float, Color> f) {
+      string p = $"{R}/Textures/Gen/{name}.png"; int S = 128; var t = new Texture2D(S, S, TextureFormat.RGBA32, false);
+      for (int y = 0; y < S; y++) for (int x = 0; x < S; x++) t.SetPixel(x, y, f((x + 0.5f) / S, (y + 0.5f) / S));
+      File.WriteAllBytes(p, t.EncodeToPNG()); AssetDatabase.ImportAsset(p);
+      var ti = (TextureImporter)AssetImporter.GetAtPath(p); ti.alphaIsTransparency = true; ti.wrapMode = TextureWrapMode.Clamp; ti.SaveAndReimport();
+      return AssetDatabase.LoadAssetAtPath<Texture2D>(p);
+    }
+    static void Mat(string name, string shader, Action<Material> set) {
+      string p = $"{R}/Materials/{name}.mat"; var sh = Shader.Find(shader); if (!sh) { Debug.LogError("[Pure Fear] shader not found: " + shader); return; }
+      var m = AssetDatabase.LoadAssetAtPath<Material>(p); if (!m) { m = new Material(sh); AssetDatabase.CreateAsset(m, p); } else m.shader = sh;
+      set(m); EditorUtility.SetDirty(m);
+    }
+
+    // ---------------------------------------------------------------- the move library and the cast
+    static void Cast() {
+      AssetDatabase.ImportAsset(R + "/Anim/Moves.fbx", ImportAssetOptions.ForceUpdate);
+      foreach (var (id, _) in CAST) AssetDatabase.ImportAsset($"{R}/Cast/{id}.fbx", ImportAssetOptions.ForceUpdate);
+      var clips = AssetDatabase.LoadAllAssetsAtPath(R + "/Anim/Moves.fbx").OfType<AnimationClip>().Where(c => !c.name.StartsWith("__preview__")).ToArray();
+      if (clips.Length == 0) throw new Exception("no clips found in Moves.fbx");
+      string cp = R + "/Cast/Cast.controller"; AssetDatabase.DeleteAsset(cp);
+      var ac = AnimatorController.CreateAnimatorControllerAtPath(cp); var sm = ac.layers[0].stateMachine;
+      foreach (var c in clips) { var st = sm.AddState(PureFearImport.Short(c.name)); st.motion = c; if (PureFearImport.Short(c.name) == "idle") sm.defaultState = st; }
+      foreach (var (id, h) in CAST) {
+        var src = AssetDatabase.LoadAssetAtPath<GameObject>($"{R}/Cast/{id}.fbx"); if (!src) { Debug.LogError("[Pure Fear] missing cast model " + id); continue; }
+        var go = (GameObject)PrefabUtility.InstantiatePrefab(src); var root = new GameObject(id); go.transform.SetParent(root.transform, false);
+        var an = go.GetComponentInChildren<Animator>() ?? go.AddComponent<Animator>(); an.runtimeAnimatorController = ac; an.applyRootMotion = false;
+        var b = Bounds(go); float s = h / Mathf.Max(0.01f, b.size.y); go.transform.localScale *= s; b = Bounds(go);
+        go.transform.localPosition -= new Vector3(b.center.x, b.min.y, b.center.z);
+        PrefabUtility.SaveAsPrefabAsset(root, $"{R}/Cast/{id}_prefab.prefab"); Object.DestroyImmediate(root);
+      }
+    }
+    static Bounds Bounds(GameObject o) { var rs = o.GetComponentsInChildren<Renderer>(); var b = rs[0].bounds; foreach (var r in rs) b.Encapsulate(r.bounds); return b; }
+
+    // ---------------------------------------------------------------- Android / Quest player settings
+    static void Player() {
+      PlayerSettings.companyName = "pinheadcity"; PlayerSettings.productName = "Pure Fear";
+      PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, "com.pinheadcity.purefear");
+      PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);
+      PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
+      PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel32;
+      PlayerSettings.colorSpace = ColorSpace.Linear;
+      PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.Android, false); PlayerSettings.SetGraphicsAPIs(BuildTarget.Android, new[] { GraphicsDeviceType.Vulkan });
+      EditorUserBuildSettings.androidBuildSubtarget = MobileTextureSubtarget.ASTC;
+      // the new Input System only
+      var ps = AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/ProjectSettings.asset").FirstOrDefault();
+      if (ps) { var so = new SerializedObject(ps); var p = so.FindProperty("activeInputHandler"); if (p != null && p.intValue != 1) { p.intValue = 1; so.ApplyModifiedProperties(); } }
+    }
+
+    // ---------------------------------------------------------------- XR: OpenXR with the Meta Quest feature (by reflection, so this file compiles even if a package API moves)
+    static void XR() {
+      foreach (var g in new[] { BuildTargetGroup.Android, BuildTargetGroup.Standalone }) {
+        var perT = T("UnityEditor.XR.Management.XRGeneralSettingsPerBuildTarget"); var genT = T("UnityEngine.XR.Management.XRGeneralSettings");
+        string key = (string)genT.GetField("k_SettingsKey").GetValue(null);
+        EditorBuildSettings.TryGetConfigObject(key, out Object per);
+        if (!per) { Directory.CreateDirectory("Assets/XR"); per = ScriptableObject.CreateInstance(perT); AssetDatabase.CreateAsset(per, "Assets/XR/XRGeneralSettingsPerBuildTarget.asset"); EditorBuildSettings.AddConfigObject(key, per, true); }
+        if (!(bool)Call(per, "HasSettingsForBuildTarget", g)) Call(per, "CreateDefaultSettingsForBuildTarget", g);
+        if (!(bool)Call(per, "HasManagerSettingsForBuildTarget", g)) Call(per, "CreateDefaultManagerSettingsForBuildTarget", g);
+        var gen = Call(per, "SettingsForBuildTarget", g); genT.GetProperty("InitManagerOnStart").SetValue(gen, true);
+        var mgr = genT.GetProperty("Manager").GetValue(gen);
+        T("UnityEditor.XR.Management.Metadata.XRPackageMetadataStore").GetMethod("AssignLoader").Invoke(null, new object[] { mgr, "UnityEngine.XR.OpenXR.OpenXRLoader", g });
+        var oxT = T("UnityEngine.XR.OpenXR.OpenXRSettings"); var ox = oxT.GetMethod("GetSettingsForBuildTargetGroup").Invoke(null, new object[] { g });
+        foreach (var f in (Array)oxT.GetMethod("GetFeatures", Type.EmptyTypes).Invoke(ox, null)) {
+          string n = f.GetType().Name; bool want = n == "OculusTouchControllerProfile" || n == "MetaQuestTouchPlusControllerProfile" || n == "MetaQuestTouchProControllerProfile" || (g == BuildTargetGroup.Android && n == "MetaQuestFeature");
+          if (want) f.GetType().GetProperty("enabled").SetValue(f, true);
+        }
+        var rm = oxT.GetProperty("renderMode"); if (rm != null) rm.SetValue(ox, Enum.Parse(rm.PropertyType, "SinglePassInstanced"));
+        EditorUtility.SetDirty((Object)ox); EditorUtility.SetDirty(per);
+      }
+    }
+    static Type T(string full) { foreach (var a in AppDomain.CurrentDomain.GetAssemblies()) { var t = a.GetType(full); if (t != null) return t; } throw new Exception("type not found: " + full + " (is the package installed?)"); }
+    static object Call(object o, string m, params object[] a) => o.GetType().GetMethod(m).Invoke(o, a);
+
+    // ---------------------------------------------------------------- the scene: one object; the game builds the rest
+    static void Scene() {
+      var sc = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+      new GameObject("Pure Fear").AddComponent<PF>();
+      EditorSceneManager.SaveScene(sc, SCENE);
+      EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(SCENE, true) };
+    }
+
+    [MenuItem("Pure Fear/2. Build APK for Quest", priority = 2)]
+    public static void Build() {
+      if (EditorUserBuildSettings.activeBuildTarget != BuildTarget.Android) EditorUserBuildSettings.SwitchActiveBuildTarget(BuildTargetGroup.Android, BuildTarget.Android);
+      Directory.CreateDirectory("Builds");
+      var r = BuildPipeline.BuildPlayer(new BuildPlayerOptions { scenes = new[] { SCENE }, locationPathName = "Builds/PureFear.apk", target = BuildTarget.Android, options = BuildOptions.None });
+      EditorUtility.DisplayDialog("Pure Fear", r.summary.result == UnityEditor.Build.Reporting.BuildResult.Succeeded ? "Built: Builds/PureFear.apk\n\nInstall it with Meta Quest Developer Hub (drag the APK onto your headset)." : "Build failed. See the Console.", "OK");
+    }
+  }
+}
