@@ -20,6 +20,9 @@ All third-party assets are bundled in `assets/` (no runtime downloads).
 - **dale**: "Scanned animated walking man" by 1-3D.com (1-3D.com), CC Attribution, https://sketchfab.com/3d-models/scanned-animated-walking-man-bfbb95c3cb2b4e89a20d3d201b05045f
 - **victim**: ".fuse female zombie 1" by Leonardo Carvalho (livrosparacriancas), CC Attribution, https://sketchfab.com/3d-models/fuse-female-zombie-1-98415df5d3124381a46ccef5c2e02b71
 
+## Scanned rocks, cliffs and dead trees (Unity version)
+- **Poly Haven** (CC0): namaqualand_cliff_01, namaqualand_cliff_02, coastal_cliff_04, rock_face_01, namaqualand_boulder_02, namaqualand_boulder_04, boulder_01, rock_09, moon_rock_03, dead_tree_trunk, dead_tree_trunk_02, dead_quiver_trunk, root_cluster_01 (decimated for Quest).
+
 ## Textures
 - **Poly Haven**, CC0: decrepit_wallpaper, dirty_tiles, dirty_concrete, rusty_metal_02, rusty_corrugated_iron, wood_planks_dirt,
   weathered_planks, worn_cracked_plaster, dirt_floor, muddy_tracks, dirty_carpet, metal_grate_rusty, wood_peeling_paint_weathered,

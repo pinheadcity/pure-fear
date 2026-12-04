@@ -2,7 +2,9 @@
 
 A WebXR hell simulator for Meta Quest 3 (Quest Browser), with a desktop fallback (mouse/keyboard or gamepad).
 
-**Play:** https://pinheadcity.github.io/pure-fear/
+**Native Quest version (Unity, recommended):** see [`unity/README.md`](unity/README.md).
+
+**Browser version (older, lighter):** https://pinheadcity.github.io/pure-fear/
 
 ## ⚠ Content warning — adults only (18+)
 Extreme horror: hell as the Bible describes it. Burning and charred bodies, the dead in heaps with worms, souls in torment,

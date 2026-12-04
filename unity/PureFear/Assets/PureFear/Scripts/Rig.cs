@@ -13,6 +13,12 @@ namespace PureFear {
     public LineRenderer ray; Material fadeMat; float fade = 1, fadeTarget = 1; Color fadeColor = Color.black;
     InputAction move, turn, trigR, trigL, gripR, gripL, aBtn, runBtn, kUse, kEsc, look, mClick;
     float yaw, pitch, gripHold, vy, snapLock; public System.Func<Vector3, bool> killFloor;
+    // hands, climbing, crouching, noise
+    public float GripL, GripR; public bool gripLWas, gripRWas; public Vector3 climbDelta; public Hand handL, handR; InputAction cup, kGrab;
+    public bool CupHeld => cup.IsPressed(); public float Noise; Vector3 lastPos; float standH = 1.65f;
+    public bool Crouched => (head.position.y - transform.position.y) < standH * 0.68f;
+    Grabbable carry;
+    public bool Climbing => (handL && handL.Climbing) || (handR && handR.Climbing);
 
     public static Rig Build() {
       var go = new GameObject("Player"); var r = go.AddComponent<Rig>(); r.Init(); return r;
@@ -27,7 +33,7 @@ namespace PureFear {
       if (xr) {
         var tpd = camGo.AddComponent<TrackedPoseDriver>();
         tpd.positionInput = new InputActionProperty(Act("<XRHMD>/centerEyePosition", "Vector3")); tpd.rotationInput = new InputActionProperty(Act("<XRHMD>/centerEyeRotation", "Quaternion"));
-        left = Hand("Left", "{LeftHand}"); right = Hand("Right", "{RightHand}");
+        left = Hand("Left", "{LeftHand}"); right = Hand("Right", "{RightHand}"); handL = PureFear.Hand.Make(left, true, this); handR = PureFear.Hand.Make(right, false, this);
         var subs = new List<XRInputSubsystem>(); SubsystemManager.GetSubsystems(subs); foreach (var s in subs) s.TrySetTrackingOriginMode(TrackingOriginModeFlags.Floor);
       } else { head.localPosition = new Vector3(0, 1.65f, 0); Cursor.lockState = CursorLockMode.Locked; }
       // inputs: XR usages first, then keyboard/mouse/gamepad
@@ -39,6 +45,7 @@ namespace PureFear {
       runBtn = Act("<XRController>{LeftHand}/{Primary2DAxisClick}", "Button"); runBtn.AddBinding("<Keyboard>/leftShift"); runBtn.AddBinding("<Gamepad>/leftStickPress");
       kUse = Act("<Keyboard>/e", "Button"); kUse.AddBinding("<Keyboard>/enter"); kEsc = Act("<Keyboard>/escape", "Button"); kEsc.AddBinding("<Gamepad>/start");
       look = Act("<Mouse>/delta", "Vector2"); mClick = Act("<Mouse>/leftButton", "Button");
+      cup = Act("<Keyboard>/f", "Button"); cup.AddBinding("<Gamepad>/leftShoulder"); kGrab = Act("<Keyboard>/c", "Button"); kGrab.AddBinding("<Gamepad>/buttonEast");
       // the pointing ray
       ray = new GameObject("Ray").AddComponent<LineRenderer>(); ray.transform.SetParent(transform, false); ray.positionCount = 2; ray.startWidth = 0.004f; ray.endWidth = 0.002f; ray.useWorldSpace = true;
       ray.material = UIKit.M; ray.startColor = ray.endColor = new Color(0.8f, 0.3f, 0.2f, 0.7f); ray.enabled = false;
@@ -80,7 +87,11 @@ namespace PureFear {
       // both grips held for 2 seconds: pause, always
       if (xr) { if (gripL.ReadValue<float>() > 0.8f && gripR.ReadValue<float>() > 0.8f) { gripHold += dt; if (gripHold > 2) { gripHold = -999; PF.I.TogglePause(); } } else gripHold = 0; }
       if (PausePressed) PF.I.TogglePause();
+      gripLWas = GripL > 0.7f; gripRWas = GripR > 0.7f; GripL = gripL.ReadValue<float>(); GripR = gripR.ReadValue<float>();
+      if (!xr) { head.localPosition = new Vector3(0, kGrab.IsPressed() ? 1.0f : 1.65f, 0); }   // desktop: C / B crouches
       if (PF.I.paused) return;
+      // noise: how fast the head moves (running, thrashing) — what the blind hunters listen for
+      var hp = head.position; float sp = new Vector2(hp.x - lastPos.x, hp.z - lastPos.z).magnitude / Mathf.Max(dt, 1e-4f); lastPos = hp; Noise = Mathf.Lerp(Noise, Mathf.Clamp01((sp - 0.6f) / 1.6f) * (Crouched ? 0.4f : 1), dt * 4);
       // turn (VR): snap 45 by default, smooth optional
       if (xr) {
         float tx = turn.ReadValue<Vector2>().x; snapLock -= dt;
@@ -92,9 +103,16 @@ namespace PureFear {
       offset.localPosition = new Vector3(0, xr && PF.I.seated ? 0.45f : 0, 0);
       Vector3 mv = Vector3.zero;
       if (canMove) { var m = move.ReadValue<Vector2>(); if (m.sqrMagnitude > 0.02f) { var f = Fwd; var rgt = Vector3.Cross(Vector3.up, f); mv = (f * m.y + rgt * m.x) * speed * (runBtn.IsPressed() ? 1.5f : 1); } }
-      if (holdY) return;
-      vy = cc.isGrounded ? -1f : vy - 9.8f * dt;
-      cc.Move((mv + Vector3.up * vy) * dt);
+      if (holdY) { climbDelta = Vector3.zero; return; }
+      // desktop: W/S climbs a chain within reach; E drags the nearest body in front of you
+      if (!xr) {
+        bool nearChain = false; foreach (var cl in Physics.OverlapSphere(head.position, 0.9f, ~0, QueryTriggerInteraction.Collide)) if (cl.GetComponentInParent<Climbable>()) { nearChain = true; break; }
+        if (nearChain && Mathf.Abs(move.ReadValue<Vector2>().y) > 0.2f) { vy = 0; cc.Move(Vector3.up * move.ReadValue<Vector2>().y * 1.4f * dt); return; }
+        if (kUse.WasPressedThisFrame()) { if (carry) { carry.rb.isKinematic = false; carry = null; } else foreach (var cl in Physics.OverlapSphere(head.position + Fwd * 1f, 1f)) { var gb = cl.GetComponentInParent<Grabbable>(); if (gb) { carry = gb; gb.rb.isKinematic = true; gb.onGrab?.Invoke(); break; } } }
+        if (carry) carry.rb.MovePosition(head.position + Fwd * 1.1f + Vector3.down * 0.6f);
+      }
+      if (Climbing) { vy = 0; cc.Move(climbDelta + mv * 0.2f * dt); climbDelta = Vector3.zero; }
+      else { climbDelta = Vector3.zero; vy = cc.isGrounded ? -1f : vy - 9.8f * dt; cc.Move((mv + Vector3.up * vy) * dt); }
       if (killFloor != null && killFloor(head.position)) PF.I.Fell();
     }
     public void ShowRay(bool on) { ray.enabled = on; }

@@ -9,7 +9,9 @@ namespace PureFear {
   // the neck drawn out, the head hanging at an angle no living neck allows, and twitching.
   public class Soul : MonoBehaviour {
     public Animator anim; Transform headB, neckB; Vector3 headP0; float stretch = 1, roll, twitch, tT; Quaternion jerk = Quaternion.identity, jerkT = Quaternion.identity;
-    public static readonly string[] Ids = { "mama", "dale", "doll" };
+    static string[] ids;
+    // the cast: whatever the setup found (built-in three plus any humanoid characters added to Resources/Cast)
+    public static string[] Ids { get { if (ids != null) return ids; var t = Resources.Load<TextAsset>("Cast/cast.txt"); ids = t ? t.text.Split(new[] { '\n' }, System.StringSplitOptions.RemoveEmptyEntries) : new[] { "mama", "dale", "doll" }; if (ids.Length == 0) ids = new[] { "mama", "dale", "doll" }; return ids; } }
     public static Soul Spawn(Transform parent, string id, Vector3 pos, float yaw, string state = "idle", Skin skin = Skin.Normal) {
       var pf = Resources.Load<GameObject>("Cast/" + id + "_prefab"); var go = Instantiate(pf, parent); go.transform.SetPositionAndRotation(pos, Quaternion.Euler(0, yaw, 0));
       var s = go.AddComponent<Soul>(); s.anim = go.GetComponentInChildren<Animator>(); s.anim.applyRootMotion = false; s.anim.cullingMode = AnimatorCullingMode.AlwaysAnimate;

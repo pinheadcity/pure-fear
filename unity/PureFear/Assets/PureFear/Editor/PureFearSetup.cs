@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Linq;
+using System.Collections.Generic;
 using UnityEditor;
 using UnityEditor.Animations;
 using UnityEditor.Build;
@@ -55,6 +56,7 @@ namespace PureFear.EditorTools {
       Mat("SmokeAlpha", "PureFear/Particle", m => { m.SetTexture("_MainTex", puff); m.SetFloat("_Src", 5); m.SetFloat("_Dst", 10); });
       Mat("AshAlpha", "PureFear/Particle", m => { m.SetTexture("_MainTex", dot); m.SetFloat("_Src", 5); m.SetFloat("_Dst", 10); });
       Mat("Lava", "PureFear/Lava", m => { });
+      Mat("EmberCoal", "Universal Render Pipeline/Lit", m => { m.SetColor("_BaseColor", new Color(0.1f, 0.03f, 0.02f)); m.EnableKeyword("_EMISSION"); m.SetColor("_EmissionColor", new Color(3.2f, 1.0f, 0.25f)); m.SetFloat("_Smoothness", 0.2f); });
       Mat("TerrainLit", "Universal Render Pipeline/Terrain/Lit", m => { });
       Mat("RockLit", "Universal Render Pipeline/Lit", m => { m.SetTexture("_BaseMap", Load("dark_rock_d")); m.SetTexture("_BumpMap", Load("dark_rock_n")); m.EnableKeyword("_NORMALMAP"); m.SetTextureScale("_BaseMap", new Vector2(4, 4)); m.SetColor("_BaseColor", new Color(0.7f, 0.62f, 0.58f)); m.SetFloat("_Smoothness", 0.1f); });
       Mat("Iron", "Universal Render Pipeline/Lit", m => { m.SetColor("_BaseColor", new Color(0.16f, 0.12f, 0.1f)); m.SetFloat("_Metallic", 0.7f); m.SetFloat("_Smoothness", 0.35f); });
@@ -85,14 +87,20 @@ namespace PureFear.EditorTools {
       string cp = R + "/Cast/Cast.controller"; AssetDatabase.DeleteAsset(cp);
       var ac = AnimatorController.CreateAnimatorControllerAtPath(cp); var sm = ac.layers[0].stateMachine;
       foreach (var c in clips) { var st = sm.AddState(PureFearImport.Short(c.name)); st.motion = c; if (PureFearImport.Short(c.name) == "idle") sm.defaultState = st; }
-      foreach (var (id, h) in CAST) {
+      // the built-in three, plus any humanoid FBX you drop into Resources/Cast (e.g. a horror character pack)
+      var all = CAST.ToList(); foreach (var f in Directory.GetFiles(R + "/Cast", "*.fbx")) { var id = Path.GetFileNameWithoutExtension(f); if (!all.Any(c => c.id == id)) { all.Add((id, 1.78f)); var mi = (ModelImporter)AssetImporter.GetAtPath(f.Replace('\\', '/')); if (mi && mi.animationType != ModelImporterAnimationType.Human) { mi.animationType = ModelImporterAnimationType.Human; mi.avatarSetup = ModelImporterAvatarSetup.CreateFromThisModel; mi.SaveAndReimport(); } } }
+      var ids = new List<string>();
+      foreach (var (id, h) in all) {
         var src = AssetDatabase.LoadAssetAtPath<GameObject>($"{R}/Cast/{id}.fbx"); if (!src) { Debug.LogError("[Pure Fear] missing cast model " + id); continue; }
+        var avatarOk = src.GetComponentInChildren<Animator>()?.avatar; if (avatarOk == null || !avatarOk.isHuman) { Debug.LogWarning("[Pure Fear] " + id + " is not a valid humanoid; skipped"); continue; }
+        ids.Add(id);
         var go = (GameObject)PrefabUtility.InstantiatePrefab(src); var root = new GameObject(id); go.transform.SetParent(root.transform, false);
         var an = go.GetComponentInChildren<Animator>() ?? go.AddComponent<Animator>(); an.runtimeAnimatorController = ac; an.applyRootMotion = false;
         var b = Bounds(go); float s = h / Mathf.Max(0.01f, b.size.y); go.transform.localScale *= s; b = Bounds(go);
         go.transform.localPosition -= new Vector3(b.center.x, b.min.y, b.center.z);
         PrefabUtility.SaveAsPrefabAsset(root, $"{R}/Cast/{id}_prefab.prefab"); Object.DestroyImmediate(root);
       }
+      File.WriteAllText(R + "/Cast/cast.txt", string.Join("\n", ids)); AssetDatabase.ImportAsset(R + "/Cast/cast.txt");
     }
     static Bounds Bounds(GameObject o) { var rs = o.GetComponentsInChildren<Renderer>(); var b = rs[0].bounds; foreach (var r in rs) b.Encapsulate(r.bounds); return b; }
 

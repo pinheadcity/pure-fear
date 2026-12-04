@@ -92,6 +92,7 @@ namespace PureFear {
     }
     static Gradient Grad(params (Color c, float t)[] keys) { var g = new Gradient(); var ck = new GradientColorKey[keys.Length]; var ak = new GradientAlphaKey[keys.Length]; for (int i = 0; i < keys.Length; i++) { ck[i] = new GradientColorKey(keys[i].c, keys[i].t); ak[i] = new GradientAlphaKey(keys[i].c.a, keys[i].t); } g.SetKeys(ck, ak); return g; }
     public void Fire(Vector3 p, float s = 1, bool smoke = true, bool blue = false, bool light = false) {
+      if (!blue) Ember.Fires.Add(p + Vector3.up * 0.4f);
       var f = PS(root, p, "FireAdd", 120); var m = f.main; m.startLifetime = new ParticleSystem.MinMaxCurve(0.5f, 1.1f); m.startSpeed = new ParticleSystem.MinMaxCurve(0.6f * s, 1.6f * s); m.startSize = new ParticleSystem.MinMaxCurve(0.35f * s, 0.8f * s); m.startRotation = new ParticleSystem.MinMaxCurve(0, 6.28f);
       var em = f.emission; em.rateOverTime = 40 * s; var sh = f.shape; sh.shapeType = ParticleSystemShapeType.Cone; sh.angle = 12; sh.radius = 0.3f * s;
       var col = f.colorOverLifetime; col.enabled = true; col.color = blue ? Grad((new Color(0.3f, 0.45f, 1, 0), 0), (new Color(0.4f, 0.55f, 1, 0.9f), 0.15f), (new Color(0.1f, 0.15f, 0.8f, 0.4f), 0.6f), (new Color(0, 0, 0.3f, 0), 1)) : Grad((new Color(1, 0.85f, 0.5f, 0), 0), (new Color(1, 0.7f, 0.25f, 1), 0.12f), (new Color(0.9f, 0.25f, 0.04f, 0.6f), 0.55f), (new Color(0.3f, 0.02f, 0, 0), 1));
@@ -140,11 +141,11 @@ namespace PureFear {
       var m = new Material(Mat("Lava")); m.SetFloat("_Bright", bright); go.AddComponent<MeshRenderer>().sharedMaterial = m; return go;
     }
     // inward-facing rough rock wall around a pit
-    public GameObject PitWall(Vector3 c, float r0, float r1, float depth) {
+    public GameObject PitWall(Vector3 c, float r0, float r1, float depth, float rough = 1) {
       int seg = 96, rows = 48; var mesh = new Mesh(); mesh.indexFormat = IndexFormat.UInt32; var v = new List<Vector3>(); var uv = new List<Vector2>(); var tri = new List<int>();
       for (int j = 0; j <= rows; j++) for (int i = 0; i <= seg; i++) {
         float a = i / (float)seg * Mathf.PI * 2, y = -j / (float)rows * depth, r = Mathf.Lerp(r0, r1, j / (float)rows);
-        float d = 1 + (N.Fbm(Mathf.Cos(a) * 3 + 9, Mathf.Sin(a) * 3 + y * 0.05f) - 0.5f) * 0.3f * N.Smooth(0, 6, -y) + (N.Ridged(Mathf.Cos(a) * 8, Mathf.Sin(a) * 8 + y * 0.15f) - 0.5f) * 0.12f * N.Smooth(0, 6, -y);
+        float d = 1 + (N.Fbm(Mathf.Cos(a) * 3 + 9, Mathf.Sin(a) * 3 + y * 0.05f) - 0.5f) * 0.3f * rough * N.Smooth(0, 6, -y) + (N.Ridged(Mathf.Cos(a) * 8, Mathf.Sin(a) * 8 + y * 0.15f) - 0.5f) * 0.12f * rough * N.Smooth(0, 6, -y);
         v.Add(new Vector3(Mathf.Cos(a) * r * d, y, Mathf.Sin(a) * r * d)); uv.Add(new Vector2(a * r0 / 6, y / 6));
       }
       for (int j = 0; j < rows; j++) for (int i = 0; i < seg; i++) { int a = j * (seg + 1) + i; tri.AddRange(new[] { a, a + 1, a + seg + 1, a + 1, a + seg + 2, a + seg + 1 }); }
@@ -167,5 +168,63 @@ namespace PureFear {
   public class Flicker : MonoBehaviour {
     Light l; float baseI, amt, ph; public void Set(float i, float a) { l = GetComponent<Light>(); baseI = i; amt = a; ph = UnityEngine.Random.value * 10; }
     void Update() { if (l) l.intensity = baseI * (1 - amt + amt * (Mathf.PerlinNoise(Time.time * 3 + ph, 0) * 2)); }
+  }
+}
+
+namespace PureFear {
+  using System.Collections.Generic;
+  public static class WorldMore {
+    // a cairn of dead embers: touch your ember to it and it burns (a checkpoint and a place to feed your light)
+    public static GameObject Cairn(this World w, Vector3 p, System.Action onLit) {
+      var go = new GameObject("Cairn"); go.transform.SetParent(w.root, false); go.transform.position = p;
+      for (int i = 0; i < 7; i++) { var st = w.Prop(N.Pick(World.Boulders), p + new Vector3(Mathf.Cos(i * 0.9f) * 0.7f, 0, Mathf.Sin(i * 0.9f) * 0.7f), N.R(0.25f, 0.4f), N.R(0, 360), true, new Color(0.35f, 0.3f, 0.28f)); }
+      var coals = GameObject.CreatePrimitive(PrimitiveType.Sphere); UnityEngine.Object.Destroy(coals.GetComponent<Collider>()); coals.transform.SetParent(go.transform, false); coals.transform.localPosition = Vector3.up * 0.25f; coals.transform.localScale = new Vector3(0.9f, 0.3f, 0.9f);
+      coals.GetComponent<MeshRenderer>().sharedMaterial = Resources.Load<Material>("Materials/EmberCoal");
+      // a faint red smoulder you can just make out from far off in the dark
+      var halo = GameObject.CreatePrimitive(PrimitiveType.Quad); UnityEngine.Object.Destroy(halo.GetComponent<Collider>()); halo.transform.SetParent(go.transform, false); halo.transform.localPosition = Vector3.up * 0.5f; halo.transform.localScale = Vector3.one * 1.4f;
+      var hm = new Material(Resources.Load<Material>("Materials/HaloAdd")); hm.SetColor("_Tint", new Color(0.8f, 0.18f, 0.05f)); hm.SetFloat("_FogMul", 0.35f); halo.GetComponent<MeshRenderer>().sharedMaterial = hm; halo.AddComponent<Billboard>();
+      w.Glow(p + Vector3.up * 0.5f, new Color(1, 0.3f, 0.08f), 0.35f, 3, 0.4f);
+      go.AddComponent<CairnLogic>().Set(w, p, onLit); return go;
+    }
+    // a spiral ledge cut into the wall of a round pit: segment k runs one turn down, then a drop you climb down a chain
+    public static void Ledge(this World w, Vector3 c, float wallR, float top, int turns, float drop, float fall, float width, System.Action<int, Vector3> onSegmentEnd) {
+      float y = top;
+      for (int k = 0; k < turns; k++) {
+        int seg = 96; var v = new List<Vector3>(); var uv = new List<Vector2>(); var tri = new List<int>();
+        for (int i = 0; i <= seg; i++) {
+          float t = i / (float)seg, a = (k + t) * Mathf.PI * 2 * 0.92f, yy = y - t * fall;
+          float ro = wallR + 0.3f, ri = wallR - width; var o = new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a));
+          v.Add(c + o * ro + Vector3.up * yy); v.Add(c + o * ri + Vector3.up * yy); v.Add(c + o * ri + Vector3.up * (yy - 0.9f));
+          uv.Add(new Vector2(t * 30, 0)); uv.Add(new Vector2(t * 30, width / 2)); uv.Add(new Vector2(t * 30, width / 2 + 0.5f));
+          if (i < seg) { int b = i * 3; tri.AddRange(new[] { b, b + 3, b + 1, b + 1, b + 3, b + 4, b + 1, b + 4, b + 2, b + 2, b + 4, b + 5 }); }
+        }
+        var m = new Mesh(); m.SetVertices(v); m.SetUVs(0, uv); m.SetTriangles(tri, 0); m.RecalculateNormals(); m.RecalculateTangents();
+        var go = new GameObject("Ledge" + k); go.transform.SetParent(w.root, false); go.AddComponent<MeshFilter>().sharedMesh = m; go.AddComponent<MeshRenderer>().sharedMaterial = Resources.Load<Material>("Materials/RockLit"); go.AddComponent<MeshCollider>().sharedMesh = m;
+        float ea = (k + 1) * Mathf.PI * 2 * 0.92f; var end = c + new Vector3(Mathf.Cos(ea), 0, Mathf.Sin(ea)) * (wallR - width * 0.5f) + Vector3.up * (y - fall);
+        onSegmentEnd?.Invoke(k, end);
+        y = y - fall - drop;
+      }
+    }
+    // a chain hanging straight down that you can climb, hand over hand
+    public static void ClimbChain(this World w, Vector3 top, float length) {
+      w.Chain(top, top + Vector3.down * length, 0.22f);
+      var go = new GameObject("ClimbChain"); go.transform.SetParent(w.root, false); go.transform.position = top + Vector3.down * length / 2; go.AddComponent<Climbable>();
+      var col = go.AddComponent<CapsuleCollider>(); col.isTrigger = true; col.radius = 0.25f; col.height = length + 0.5f;
+    }
+    public static void Hollow(this World w, Vector3 p, float r = 1.5f) { var go = new GameObject("Hollow"); go.transform.SetParent(w.root, false); go.transform.position = p; go.AddComponent<HideZone>().radius = r; }
+    // a flat slab of cooled crust you can stand on, floating in the fire
+    public static GameObject Crust(this World w, Vector3 p, float size) {
+      var o = w.Prop(N.Pick(new[] { "rock_09", "moon_rock_03", "namaqualand_boulder_04" }), p, size, N.R(0, 360), true, new Color(0.25f, 0.2f, 0.18f), 0.55f); return o;
+    }
+  }
+  public class CairnLogic : MonoBehaviour {
+    World w; Vector3 p; System.Action onLit; public bool lit;
+    public void Set(World w, Vector3 p, System.Action a) { this.w = w; this.p = p; onLit = a; }
+    void Update() {
+      if (lit || !PF.I.ember || !PF.I.ember.Lit) return;
+      if (Vector3.Distance(PF.I.ember.transform.position, p + Vector3.up * 0.4f) < 1.0f) {
+        lit = true; w.Fire(p + Vector3.up * 0.2f, 1.1f, true, false, true); Sfx.Play("d_howl", p, 0.3f, 1.6f, 3); Haptics.Pulse(0.6f, 0.25f); onLit?.Invoke();
+      }
+    }
   }
 }
