@@ -24,6 +24,7 @@ namespace PureFear.EditorTools {
       Step("animator + cast prefabs", Cast);
       Step("player settings", Player);
       Step("XR (OpenXR, Meta Quest)", XR);
+      Step("spatial audio (Meta XR Audio HRTF)", SpatialAudio);
       Step("scene", Scene);
       AssetDatabase.SaveAssets();
       EditorUtility.DisplayDialog("Pure Fear", "Set up complete.\n\nPress Play to test in the editor (with Quest Link for VR), or use Pure Fear > 2. Build APK for Quest.\n\nIf Unity asked to restart for the new Input System, say yes and run this again.", "OK");
@@ -142,6 +143,12 @@ namespace PureFear.EditorTools {
     }
     static Type T(string full) { foreach (var a in AppDomain.CurrentDomain.GetAssemblies()) { var t = a.GetType(full); if (t != null) return t; } throw new Exception("type not found: " + full + " (is the package installed?)"); }
     static object Call(object o, string m, params object[] a) => o.GetType().GetMethod(m).Invoke(o, a);
+
+    // ---------------------------------------------------------------- HRTF: route every 3D sound through the Meta XR Audio spatializer
+    static void SpatialAudio() {
+      var names = AudioSettings.GetSpatializerPluginNames(); var meta = names.FirstOrDefault(n => n.ToLowerInvariant().Contains("meta") || n.ToLowerInvariant().Contains("oculus"));
+      if (meta != null) AudioSettings.SetSpatializerPluginName(meta); else Debug.LogWarning("[Pure Fear] Meta XR Audio spatializer not found (is com.meta.xr.sdk.audio installed?). Sound will use Unity's basic panning. Found: " + string.Join(", ", names));
+    }
 
     // ---------------------------------------------------------------- the scene: one object; the game builds the rest
     static void Scene() {

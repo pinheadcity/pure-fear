@@ -62,6 +62,16 @@ shows your total time in hell, and how long each depth took is logged (Unity Con
 
 Caught or fallen? You go back to the last cairn / ledge / checkpoint in that place.
 
+## Sound ("6D" spatial audio): play it with headphones or the Quest's speakers turned up
+- Every sound in the world runs through **Meta XR Audio** HRTF spatialization (package `com.meta.xr.sdk.audio`):
+  it is placed above, below, behind or beside you and stays put as you move and turn (full 6-degrees-of-freedom tracking).
+- **At your ear**: breathing and whispers inches from your head; voices of the lost that **circle behind you**.
+- **Occlusion**: a sound behind rock or around a canyon wall comes through muffled.
+- **Doppler**: every locust carries its own buzz and screams past you; things that rush you bend in pitch.
+- **Footsteps** under everything that hunts you, so you hear where it is and that it is coming.
+- **A 360-degree bed** of wind and fire standing around you, and the echo of each place (the shaft of the pit, the open plain).
+- If Unity cannot find the Meta spatializer, the setup step says so in the Console and sound falls back to plain panning.
+
 ## Making it look even more real
 Drop any **humanoid** character FBX (for example a realistic zombie / horror character pack from the Unity Asset
 Store) into `Assets/PureFear/Resources/Cast/`, then run **Pure Fear → 1. Set Up Everything** again. They are

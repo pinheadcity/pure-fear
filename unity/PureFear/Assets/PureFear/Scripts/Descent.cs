@@ -58,6 +58,7 @@ namespace PureFear {
 
   // ---------------------------------------------------------------- places
   public class Biome {
+    public AudioReverbPreset room = AudioReverbPreset.Mountains;
     public string name, sub; public string[] verses; public bool dark, lavaSea; public Color fog, sky, eq, ground, top, horizon, glow; public float density, ambient = 1, sun, bloom = 0.8f;
     public (string, float)[] layers; public Color rock; public Skin crowd = Skin.Burnt; public int fires, columns, dead, crowdN = 24, multitude = 120; public bool embers = true, chains, graves, furnace;
     public Func<float, float, float, float> H;   // (x, z, distance from the path) -> height
@@ -68,25 +69,25 @@ namespace PureFear {
       new Biome { name = "SHEOL", sub = "The dust of the earth, where they sleep.", verses = new[] { "x_dan12", "x_ecc9", "x_ps88", "x_job26" }, dark = true,
         fog = new Color(0.006f, 0.003f, 0.003f), density = 0.05f, sky = new Color(0.18f, 0.1f, 0.08f), eq = new Color(0.05f, 0.025f, 0.02f), ground = new Color(0.006f, 0.004f, 0.004f), top = Color.black, horizon = new Color(0.04f, 0.012f, 0.008f), glow = new Color(0.4f, 0.08f, 0.02f),
         layers = new[] { ("moon_dusted_02", 7f), ("burned_ground_01", 6f), ("dark_rock", 5f) }, rock = new Color(0.45f, 0.42f, 0.4f), crowd = Skin.Ash, fires = 2, columns = 1, dead = 14, embers = false, H = (x, z, d) => Base(x, z, 4.5f) },
-      new Biome { name = "THE ASH PLAIN", sub = "Everything here has already burned.", verses = new[] { "x_deu32", "x_jude7", "x_isa33", "x_mark9" },
+      new Biome { room = AudioReverbPreset.Plain, name = "THE ASH PLAIN", sub = "Everything here has already burned.", verses = new[] { "x_deu32", "x_jude7", "x_isa33", "x_mark9" },
         fog = new Color(0.07f, 0.03f, 0.018f), density = 0.022f, sky = new Color(0.8f, 0.36f, 0.18f), eq = new Color(0.28f, 0.1f, 0.05f), ground = new Color(0.04f, 0.012f, 0.01f), top = new Color(0.02f, 0.006f, 0.004f), horizon = new Color(0.3f, 0.08f, 0.03f), glow = new Color(1, 0.4f, 0.1f), sun = 0.7f,
         layers = new[] { ("burned_ground_01", 6f), ("mud_cracked_dry_03", 5f), ("dark_rock", 5f) }, rock = new Color(0.55f, 0.45f, 0.4f), fires = 18, columns = 5, dead = 30, H = (x, z, d) => Base(x, z, 6) + 3 * N.Ridged(x / 40, z / 40) },
-      new Biome { name = "THE FURNACE", sub = "A furnace of fire. There shall be wailing.", verses = new[] { "x_mat13", "x_rev14", "x_luke13", "x_isa33" }, furnace = true,
+      new Biome { room = AudioReverbPreset.Hangar, name = "THE FURNACE", sub = "A furnace of fire. There shall be wailing.", verses = new[] { "x_mat13", "x_rev14", "x_luke13", "x_isa33" }, furnace = true,
         fog = new Color(0.12f, 0.04f, 0.015f), density = 0.02f, sky = new Color(1, 0.45f, 0.2f), eq = new Color(0.45f, 0.16f, 0.06f), ground = new Color(0.08f, 0.02f, 0.01f), top = new Color(0.05f, 0.012f, 0.005f), horizon = new Color(0.55f, 0.16f, 0.04f), glow = new Color(1, 0.55f, 0.18f), sun = 0.5f, bloom = 1.3f,
         layers = new[] { ("dark_rock", 5f), ("burned_ground_01", 6f), ("cliff_side", 4f) }, rock = new Color(0.5f, 0.36f, 0.3f), fires = 40, columns = 6, dead = 8, H = (x, z, d) => Base(x, z, 3) + 26 * N.Smooth(7, 22, d) + 8 * N.Ridged(x / 14, z / 14) * N.Smooth(10, 30, d) },
-      new Biome { name = "TOPHET", sub = "The valley of slaughter. They bury here till there be no place.", verses = new[] { "x_jer7", "x_isa66", "x_pro27", "x_eze32" }, graves = true,
+      new Biome { room = AudioReverbPreset.Quarry, name = "TOPHET", sub = "The valley of slaughter. They bury here till there be no place.", verses = new[] { "x_jer7", "x_isa66", "x_pro27", "x_eze32" }, graves = true,
         fog = new Color(0.05f, 0.025f, 0.02f), density = 0.026f, sky = new Color(0.6f, 0.3f, 0.2f), eq = new Color(0.2f, 0.08f, 0.05f), ground = new Color(0.03f, 0.012f, 0.01f), top = new Color(0.015f, 0.006f, 0.005f), horizon = new Color(0.2f, 0.06f, 0.03f), glow = new Color(0.9f, 0.3f, 0.1f), sun = 0.6f,
         layers = new[] { ("mud_cracked_dry_03", 4f), ("burned_ground_01", 6f), ("dark_rock", 5f) }, rock = new Color(0.55f, 0.42f, 0.36f), crowd = Skin.Raw, fires = 10, columns = 3, dead = 20, H = (x, z, d) => Base(x, z, 4) + 14 * N.Smooth(14, 50, d) },
-      new Biome { name = "THE CHAINS OF DARKNESS", sub = "Delivered into chains of darkness, reserved unto judgment.", verses = new[] { "x_2pe2", "x_rev9", "x_heb10", "x_ps116" }, dark = true, chains = true,
+      new Biome { room = AudioReverbPreset.Cave, name = "THE CHAINS OF DARKNESS", sub = "Delivered into chains of darkness, reserved unto judgment.", verses = new[] { "x_2pe2", "x_rev9", "x_heb10", "x_ps116" }, dark = true, chains = true,
         fog = new Color(0.005f, 0.003f, 0.004f), density = 0.045f, sky = new Color(0.15f, 0.1f, 0.12f), eq = new Color(0.04f, 0.025f, 0.03f), ground = new Color(0.005f, 0.004f, 0.004f), top = Color.black, horizon = new Color(0.03f, 0.015f, 0.02f), glow = new Color(0.3f, 0.1f, 0.06f),
         layers = new[] { ("dark_rock", 5f), ("moon_dusted_02", 7f), ("cliff_side", 4f) }, rock = new Color(0.4f, 0.38f, 0.4f), crowd = Skin.Corpse, fires = 3, columns = 0, dead = 6, embers = false, H = (x, z, d) => Base(x, z, 5) + 4 * N.Ridged(x / 25, z / 25) },
       new Biome { name = "THE SEA OF THE DEAD", sub = "And the sea gave up the dead which were in it.", verses = new[] { "x_rev20", "x_rev20b", "x_rev21", "x_jonah2" }, lavaSea = true,
         fog = new Color(0.1f, 0.04f, 0.02f), density = 0.018f, sky = new Color(0.9f, 0.45f, 0.2f), eq = new Color(0.35f, 0.14f, 0.05f), ground = new Color(0.05f, 0.02f, 0.01f), top = new Color(0.01f, 0.004f, 0.002f), horizon = new Color(0.45f, 0.15f, 0.04f), glow = new Color(1, 0.5f, 0.15f), sun = 0.8f, bloom = 1.2f,
         layers = new[] { ("mud_cracked_dry_03", 5f), ("burned_ground_01", 6f), ("dark_rock", 5f) }, rock = new Color(0.6f, 0.5f, 0.35f), fires = 12, columns = 6, dead = 10, H = (x, z, d) => Base(x, z, 5) },
-      new Biome { name = "THE SIDES OF THE PIT", sub = "Whose graves are set in the sides of the pit.", verses = new[] { "x_isa14", "x_eze32", "x_isa38", "x_amos9" },
+      new Biome { room = AudioReverbPreset.Cave, name = "THE SIDES OF THE PIT", sub = "Whose graves are set in the sides of the pit.", verses = new[] { "x_isa14", "x_eze32", "x_isa38", "x_amos9" },
         fog = new Color(0.03f, 0.012f, 0.008f), density = 0.024f, sky = new Color(0.55f, 0.22f, 0.12f), eq = new Color(0.2f, 0.07f, 0.04f), ground = new Color(0.03f, 0.01f, 0.01f), top = new Color(0.01f, 0.004f, 0.003f), horizon = new Color(0.16f, 0.04f, 0.02f), glow = new Color(0.6f, 0.15f, 0.04f), sun = 0.8f,
         layers = new[] { ("dark_rock", 5f), ("burned_ground_01", 6f), ("cliff_side", 4f) }, rock = new Color(0.6f, 0.52f, 0.48f), fires = 8, columns = 4, dead = 12, H = (x, z, d) => Base(x, z, 3) + 1.2f * N.Ridged(x / 9, z / 9) - 9 * N.Smooth(0.62f, 0.75f, N.Noise(x / 30 + 70, z / 30)) * N.Smooth(8, 16, d) },
-      new Biome { name = "THE WORM THAT DIETH NOT", sub = "The fire is not quenched, and the worm does not die.", verses = new[] { "x_isa66", "x_mark9", "x_rev16", "x_mat25" },
+      new Biome { room = AudioReverbPreset.Quarry, name = "THE WORM THAT DIETH NOT", sub = "The fire is not quenched, and the worm does not die.", verses = new[] { "x_isa66", "x_mark9", "x_rev16", "x_mat25" },
         fog = new Color(0.06f, 0.02f, 0.012f), density = 0.02f, sky = new Color(0.9f, 0.38f, 0.18f), eq = new Color(0.3f, 0.1f, 0.05f), ground = new Color(0.04f, 0.01f, 0.01f), top = new Color(0.02f, 0.005f, 0.003f), horizon = new Color(0.3f, 0.08f, 0.03f), glow = new Color(1, 0.75f, 0.45f), sun = 0.7f, bloom = 1,
         layers = new[] { ("mud_cracked_dry_03", 4f), ("burned_ground_01", 6f), ("dark_rock", 5f) }, rock = new Color(0.6f, 0.48f, 0.42f), crowd = Skin.Raw, fires = 16, columns = 4, dead = 26, H = (x, z, d) => Base(x, z, 3) + 18 * N.Smooth(9, 36, d) + 5 * N.Ridged(x / 12, z / 12) * N.Smooth(12, 30, d) },
     };
@@ -263,7 +264,7 @@ namespace PureFear {
       return false;
     }
     public override IEnumerator Run(World w, PF g) {
-      Sfx.Loop("amb1", 0.1f, w.root); Sfx.NoiseBed(w.root, biome.dark ? 0.15f : 0.22f, biome.furnace ? 260 : 500, 0.25f); g.Go(Lament(w, biome.dark ? 3.5f : 2.5f)); if (biome.dark) g.Go(Gnash()); g.Go(Murmurs(w, murmur, 2.6f));
+      Sfx.Loop("amb1", 0.1f, w.root); Spatial.Room(w.root, biome.room); g.Go(Whispers(g)); Spatial.Surround(w.root, biome.dark ? 0.15f : 0.22f, biome.furnace ? 260 : 500, 0.25f); g.Go(Lament(w, biome.dark ? 3.5f : 2.5f)); if (biome.dark) g.Go(Gnash()); g.Go(Murmurs(w, murmur, 2.6f));
       g.rig.killFloor = h => { if (Vector2.Distance(new Vector2(h.x, h.z), exit) < 5 && h.y < Height(h.x, h.z) - 2) return true; foreach (var t in trials) if (t.Fall(h)) return true; return h.y < Height(h.x, h.z) - 8; };
       // what hunts this depth grows with depth
       int nh = Mathf.Min(1 + depth / 12, 5); var area = new Rect(-70, -150, 140, 300);

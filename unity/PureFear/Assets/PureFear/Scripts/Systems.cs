@@ -19,6 +19,7 @@ namespace PureFear {
     public static Dread Make(Transform parent) { var d = new GameObject("Dread").AddComponent<Dread>(); d.transform.SetParent(parent, false); return d; }
     void Update() {
       if (PF.I.paused) return; level = Mathf.MoveTowards(level, target, Time.deltaTime * 0.6f); target = Mathf.MoveTowards(target, 0, Time.deltaTime * 0.08f);
+      if (level > 0.65f && Random.value < Time.deltaTime * 0.08f) Spatial.AtEar("breath1", 0.3f + level * 0.2f, N.R(0.7f, 0.9f));
       if (level < 0.15f) return; beat -= Time.deltaTime;
       if (beat <= 0) { float bpm = Mathf.Lerp(60, 150, level); beat = 60 / bpm;
         Sfx.Play("heart", null, 0.25f + level * 0.45f, 0.9f + level * 0.1f, 1, null, true); Haptics.Pulse(0.15f + level * 0.55f, 0.06f); PF.I.Invoke2(() => Haptics.Pulse(0.1f + level * 0.35f, 0.05f), 0.16f); }
@@ -89,7 +90,7 @@ namespace PureFear {
     public Soul s; World w; public float sight = 14, hearing = 8, walk = 0.9f, run = 2.3f, fov = 0.25f; public bool blind;
     enum St { Wander, Listen, Chase } St st; Vector3 goal, last; float t, alert, voiceT = 4; public bool on = true; public System.Action onTake; public string[] voice = { "moan3", "c_hurt3", "c_cough2" };
     public Rect range;
-    public static Hunter Make(World w, Soul s, Rect range) { var h = s.gameObject.AddComponent<Hunter>(); h.s = s; h.w = w; h.range = range; h.goal = s.transform.position; return h; }
+    public static Hunter Make(World w, Soul s, Rect range) { var h = s.gameObject.AddComponent<Hunter>(); s.gameObject.AddComponent<Footsteps>(); h.s = s; h.w = w; h.range = range; h.goal = s.transform.position; return h; }
     bool CanSee(out float vis) {
       vis = 0; var rig = PF.I.rig; var me = s.Head; var you = rig.head.position; float d = Vector3.Distance(me, you);
       float exposure = PF.I.ember ? PF.I.ember.Exposure : 0.5f; float range = (blind ? 0 : sight) * (0.4f + exposure) * (rig.Crouched ? 0.55f : 1);

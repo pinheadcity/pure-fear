@@ -23,6 +23,8 @@ namespace PureFear {
       var left = new List<string>(Lines.Souls); var done = new HashSet<int>();
       while (true) { yield return null; for (int i = 0; i < pts.Count; i++) { if (done.Contains(i)) continue; if (Sight.Dist(pts[i]) < r) { done.Add(i); string id = left.Count > 0 ? left[UnityEngine.Random.Range(0, left.Count)] : N.Pick(Lines.Souls); left.Remove(id); PF.I.Go(PF.I.Say(id, w.On(pts[i].x, pts[i].z, 1.2f), 0.85f)); yield return Wait(7); break; } } }
     }
+    // voices of the lost, whispered close and circling the head, more often the more afraid you are
+    protected static IEnumerator Whispers(PF g) { while (true) { yield return Wait(N.R(14, 30) * (1.2f - g.dread.level)); if (UnityEngine.Random.value < 0.5f) g.Go(Spatial.Circle(N.Pick(Lines.Souls), 0.3f, N.R(0.5f, 0.9f), N.R(3, 5))); else Spatial.AtEar("breath1", 0.35f, N.R(0.75f, 0.95f)); } }
     protected static IEnumerator Gnash() { var n = new[] { "c_eat1", "c_eat2", "c_eat3", "c_eat4", "squish2", "squish5" }; while (true) { yield return Wait(N.R(1.5f, 4)); var h = PF.I.rig.head.position; float a = N.R(0, 6.28f), d = N.R(2, 7); Sfx.Play(N.Pick(n), new Vector3(h.x + Mathf.Cos(a) * d, h.y - 0.4f, h.z + Mathf.Sin(a) * d), N.R(0.2f, 0.4f), N.R(0.55f, 0.7f), 1.2f); } }
   }
 
@@ -52,7 +54,7 @@ namespace PureFear {
       w.Air(false, 500, 30, 0.04f);
     }
     public override IEnumerator Run(World w, PF g) {
-      Sfx.Loop("amb1", 0.1f, w.root); Sfx.NoiseBed(w.root, 0.15f, 500); g.Go(Lament(w, 3.5f)); g.Go(Gnash()); g.Go(Murmurs(w, near, 2.6f));
+      Sfx.Loop("amb1", 0.1f, w.root); Spatial.Surround(w.root, 0.15f, 500); Spatial.Room(w.root, AudioReverbPreset.Mountains); g.Go(Lament(w, 3.5f)); g.Go(Whispers(g)); g.Go(Gnash()); g.Go(Murmurs(w, near, 2.6f));
       g.rig.killFloor = h => h.y < H(h.x, h.z) - 2.5f;
       var em = g.GiveEmber(); em.fuel = cp == 0 ? 0.55f : 1; em.burn = 1f / 110;
       var range = new Rect(-60, -160, 120, 170);
@@ -107,7 +109,7 @@ namespace PureFear {
       w.Air(true, 400, 30, 0.05f);
     }
     public override IEnumerator Run(World w, PF g) {
-      Sfx.Loop("amb1", 0.12f, w.root); Sfx.NoiseBed(w.root, 0.2f, 500); Sfx.NoiseBed(w.root, 0.12f, 220, 0.2f); g.Go(Lament(w, 3, 6, 30)); g.Go(Rumbles()); g.Go(LegionVoice(w, g));
+      Sfx.Loop("amb1", 0.12f, w.root); Spatial.Surround(w.root, 0.2f, 500); Spatial.Surround(w.root, 0.12f, 220, 0.2f); Spatial.Room(w.root, AudioReverbPreset.Cave); g.Go(Lament(w, 3, 6, 30)); g.Go(Rumbles()); g.Go(LegionVoice(w, g));
       if (cp == 0) g.Go(Murmurs(w, edge, 2.4f));
       // Legion drifts toward you whenever you are not looking at it
       g.Go(LegionHunt(w, g));
@@ -208,7 +210,7 @@ namespace PureFear {
       w.Air(true, 450, 30, 0.05f);
     }
     public override IEnumerator Run(World w, PF g) {
-      Sfx.Loop("amb1", 0.12f, w.root); Sfx.NoiseBed(w.root, 0.18f, 260, 0.25f); g.Go(Lament(w, 2.5f)); g.Go(Murmurs(w, heaps, 2.6f));
+      Sfx.Loop("amb1", 0.12f, w.root); Spatial.Surround(w.root, 0.18f, 260, 0.25f); Spatial.Room(w.root, AudioReverbPreset.Quarry); g.Go(Lament(w, 2.5f)); g.Go(Murmurs(w, heaps, 2.6f));
       g.rig.killFloor = h => h.y < -25;
       Soul.Spawn(w.root, "doll", w.On(M(-24) + 3, -24), -90, "sad_pose", Skin.Raw); w.Fire(w.On(M(-24) + 4.2f, -24.5f), 0.8f, false);
       var cs = Soul.Spawn(w.root, "mama", w.On(wake.x, wake.y), 0, "sad_pose", Skin.Burnt).Deform(2.8f, -1.45f); var crawl = Crawler.Make(w, cs);
@@ -264,7 +266,7 @@ namespace PureFear {
     }
     float stonesNear(float x, float z) { float best = 1e9f, bx = 0; foreach (var s in stones) { float d = Mathf.Abs(s.z - z); if (d < best) { best = d; bx = s.x; } } return bx; }
     public override IEnumerator Run(World w, PF g) {
-      Sfx.Loop("amb1", 0.1f, w.root); Sfx.NoiseBed(w.root, 0.3f, 240, 0.25f); Sfx.NoiseBed(w.root, 0.08f, 600); g.Go(Lament(w, 1.6f, 15, 45)); g.Go(Screams());
+      Sfx.Loop("amb1", 0.1f, w.root); Spatial.Surround(w.root, 0.3f, 240, 0.25f); Spatial.Surround(w.root, 0.08f, 600); Spatial.Room(w.root, AudioReverbPreset.Mountains); g.Go(Lament(w, 1.6f, 15, 45)); g.Go(Screams());
       g.rig.killFloor = h => h.y < LY + 1.1f;   // into the fire
       // the ones in the fire beside the path: stand still near one and it takes hold
       for (int i = 3; i < stones.Count - 2; i += 3) { var st = stones[i]; var side = new Vector3(N.R(0, 1) < 0.5f ? -1.6f : 1.6f, 0, N.R(-0.6f, 0.6f));

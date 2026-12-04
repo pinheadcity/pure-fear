@@ -28,7 +28,7 @@ namespace PureFear {
         return;
       }
       t += Time.deltaTime; quiet -= Time.deltaTime;
-      if (dist < 4 && quiet <= 0) { quiet = N.R(4, 8); Sfx.Play("breath1", s.Head, 0.45f, N.R(0.7f, 0.9f), 0.8f); }
+      if (dist < 4 && quiet <= 0) { quiet = N.R(4, 8); if (dist < 2.2f) Spatial.AtEar("breath1", 0.5f, N.R(0.7f, 0.85f)); else Sfx.Play("breath1", s.Head, 0.45f, N.R(0.7f, 0.9f), 0.8f); }
       if (t > wait || dist > far * 1.6f) { t = 0; d = met ? far : Mathf.Max(near, d * 0.7f); met = false; Put(); }
     }
   }
@@ -36,7 +36,7 @@ namespace PureFear {
   // It only moves while you are not looking at it.
   public class Crawler : MonoBehaviour {
     Soul s; World w; public bool on; float lockT; public System.Action onCatch; float speed = 1.5f;
-    public static Crawler Make(World w, Soul s) { var c = s.gameObject.AddComponent<Crawler>(); c.s = s; c.w = w; return c; }
+    public static Crawler Make(World w, Soul s) { s.gameObject.AddComponent<Footsteps>().stride = 0.55f; var c = s.gameObject.AddComponent<Crawler>(); c.s = s; c.w = w; return c; }
     void Update() {
       if (!on || PF.I.paused) return; lockT -= Time.deltaTime; var h = PF.I.rig.head.position; float dist = Sight.Dist(transform.position);
       if (Sight.Seen(transform.position, 0.2f) || lockT > 0) { s.anim.speed = 0; s.Face(h); return; }
@@ -79,7 +79,7 @@ namespace PureFear {
     }
     public void Begin() { on = true; for (int i = 0; i < gs.Count; i++) Put(i); }
     void Put(int i) { var h = PF.I.rig.head.position; var f = PF.I.rig.Fwd; float a = Mathf.Atan2(f.x, f.z) + N.R(-0.95f, 0.95f), r = N.R(38, 60);
-      var g = gs[i].g; var p = new Vector3(h.x + Mathf.Sin(a) * r, 0, h.z + Mathf.Cos(a) * r); g.transform.position = w.On(p.x, p.z, -0.3f); g.SetActive(true); gs[i] = (g, 0); }
+      var g = gs[i].g; var p = new Vector3(h.x + Mathf.Sin(a) * r, 0, h.z + Mathf.Cos(a) * r); g.transform.position = w.On(p.x, p.z, -0.3f); g.SetActive(true); gs[i] = (g, 0); Sfx.Play("thud5", g.transform.position + Vector3.up * 2, 0.5f, 0.45f, 10); }
     void Update() {
       if (!on) return; var h = PF.I.rig.head.position;
       for (int i = 0; i < gs.Count; i++) {
@@ -115,6 +115,7 @@ namespace PureFear {
       L.tail = new Transform[9]; Transform par = go.transform;
       for (int i = 0; i < 9; i++) { float s = 0.17f - i * 0.013f; var pv = new GameObject("seg").transform; pv.SetParent(par, false); pv.localPosition = i == 0 ? new Vector3(0, 0.35f, -0.95f) : new Vector3(0, 0, -s * 2.4f);
         Prim(PrimitiveType.Sphere, pv, Vector3.zero, new Vector3(s * 2, s * 2, s * 3.2f), chitin); L.tail[i] = pv; par = pv; }
+      var buzz = Sfx.NoiseBed(go.transform, 0.35f, 1500, 0.5f, 1.8f); buzz.spatialBlend = 1; buzz.minDistance = 1; buzz.maxDistance = 40; buzz.rolloffMode = AudioRolloffMode.Logarithmic; Spatial.Prepare(buzz, true, true);
       var sting = Prim(PrimitiveType.Capsule, par, new Vector3(0, 0, -0.22f), new Vector3(0.05f, 0.18f, 0.05f), chitin); sting.localRotation = Quaternion.Euler(90, 0, 0);
       return L;
     }
