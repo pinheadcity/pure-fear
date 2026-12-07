@@ -23,6 +23,8 @@ export const SOUNDS = [
   'd_roar1', 'd_roar2', 'd_roar3', 'd_monster1', 'd_monster4', 'd_monster6', 'd_howl', 'd_weird2', 'd_weird4',
 ];
 export const MODELS = []; // the old scanned props (assets/mdl) are no longer used by the chapters
+// real furniture and objects (Poly Haven, CC0), packed by tools/gltf2glb.py into assets/props
+export const PROPS = ['old_bed_frame', 'wheelchair_01', 'medical_box', 'worn_metal_rack', 'hanging_industrial_lamp', 'painted_wooden_nightstand', 'wall_clock'];
 
 // photo-scanned PBR surface. size = metres per texture repeat
 export function surf(name, { size = 2, color = 0xffffff, rough = 0.92, metal = 0, normal = 1 } = {}) {
@@ -41,8 +43,8 @@ export function surf(name, { size = 2, color = 0xffffff, rough = 0.92, metal = 0
 }
 
 export async function loadModels(onProgress) {
-  let n = 0; const all = [...MODELS, 'Xbot', 'XbotLow', ...CHARS, ...DEMON_IDS];
-  await Promise.all(all.map(name => gltfLoader.loadAsync(CHARS.includes(name) || DEMON_IDS.includes(name) ? `assets/chars/${name}.glb` : `assets/mdl/${name}.glb`).then(g => {
+  let n = 0; const all = [...MODELS, 'Xbot', 'XbotLow', ...CHARS, ...DEMON_IDS, ...PROPS];
+  await Promise.all(all.map(name => gltfLoader.loadAsync(CHARS.includes(name) || DEMON_IDS.includes(name) ? `assets/chars/${name}.glb` : PROPS.includes(name) ? `assets/props/${name}.glb` : `assets/mdl/${name}.glb`).then(g => {
     g.scene.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
     gltfCache.set(name, g); onProgress && onProgress(++n / all.length);
   }).catch(e => console.warn('model', name, e))));

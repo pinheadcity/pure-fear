@@ -123,8 +123,32 @@ export class Engine {
   // desktop: the film pass (bloom on fire, grain, vignette, a cold-shadow grade). VR: straight to the headset
   // (post passes do not run per eye, and grain in a headset reads as noise on the lenses).
   render(t = 0) {
+    this._perf(t);
     if (this.xr || !this.post) return this.renderer.render(this.scene, this.camera);
     this.post.grade.uniforms.uT.value = t; this.post.grade.uniforms.uDread.value = this.dread || 0; this.post.composer.render();
+  }
+  // Headset smoothness. Below the headset's refresh rate the picture judders and edges flicker, so in VR:
+  // no shadow maps (the flashlight shadow redraws the whole scene a second time every frame), and if it still
+  // drops under 66 fps for a few seconds, shorten the view distance and drop the beam haze. A small frame-rate
+  // readout sits low in your view (Options can hide it later).
+  _perf(t) {
+    const p = this.perfS || (this.perfS = { n: 0, t0: t, fps: 72, low: 0, level: 0, xr: false });
+    const r = this.renderer;
+    if (this.xr !== p.xr) { p.xr = this.xr; r.shadowMap.enabled = !p.xr; this.flash.castShadow = !p.xr; this.scene.traverse(o => { if (o.material) [].concat(o.material).forEach(m => m.needsUpdate = true); }); this._fpsTag(p.xr); }
+    p.n++; const dt = t - p.t0; if (dt < 1) return;
+    p.fps = p.n / dt; p.n = 0; p.t0 = t;
+    if (this.fpsTex) { const g = this.fpsTex.image.getContext('2d'); g.clearRect(0, 0, 128, 32); g.fillStyle = p.fps < 66 ? '#ff5040' : '#60ff90'; g.font = 'bold 22px monospace'; g.fillText(Math.round(p.fps) + ' fps', 4, 24); this.fpsTex.needsUpdate = true; }
+    if (!p.xr) return;
+    p.low = p.fps < 66 ? p.low + 1 : 0;
+    if (p.low >= 3 && p.level < 2) { p.level++; p.low = 0;
+      if (p.level === 1) { this.dust.visible = false; this.beam.material.uniforms.u.value = 0; this.noBeam = true; this.camera.far = 70; this.camera.updateProjectionMatrix(); }
+      if (p.level === 2) { this.camera.far = 40; this.camera.updateProjectionMatrix(); this.scene.fog.density = Math.max(this.scene.fog.density, 0.06); } }
+  }
+  _fpsTag(on) {
+    if (!this.fpsTag) { const c = document.createElement('canvas'); c.width = 128; c.height = 32; this.fpsTex = new THREE.CanvasTexture(c);
+      this.fpsTag = new THREE.Mesh(new THREE.PlaneGeometry(0.08, 0.02), new THREE.MeshBasicMaterial({ map: this.fpsTex, transparent: true, depthTest: false, fog: false, toneMapped: false }));
+      this.fpsTag.position.set(-0.07, -0.09, -0.3); this.fpsTag.renderOrder = 10001; this.camera.add(this.fpsTag); }
+    this.fpsTag.visible = on;
   }
   headPos(out = new THREE.Vector3()) { return this.camera.getWorldPosition(out); }
   headDir(out = new THREE.Vector3()) { return this.camera.getWorldDirection(out); }

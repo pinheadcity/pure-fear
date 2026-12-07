@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { Hunter, Nav, los } from './hunter.js';
 import { DemonActor, damnedCrowd, watchingCrowd, variant, skin, lowPoly, has as hasDemon } from './demons.js';
-import { surf } from './assets.js';
+import { surf, prop } from './assets.js';
 import { voice } from './cast.js';
 import { hellSky, terrain, rocks, plume, fire, particles, worms, chain, rnd, fbm2, ridged, wind, fireRoar, gnash, rumble } from './hell.js';
 import { textCanvas, canvasTex } from './textures.js';
@@ -101,70 +101,157 @@ function monitor(c, x, y, z, ry) {
 }
 
 // ================================================================== PROLOGUE: THE LAST BREATH
+// A real room: an old iron bed you are propped up in, a sheet over your legs, a drip, a heart monitor on the
+// nightstand, a lamp on a chain, a wheelchair in the corner. Then the coffin: planks a hand's width from your face.
+const BED = { x: 0, z: -0.55, len: 2.0 };          // bed centre; the head end is toward -z, you look toward +z
+const EYE = { z: BED.z - BED.len / 2 + 0.42 };     // where your eyes are, over the pillow
+function place(c, name, x, y, z, ry = 0, s = 1) { const o = prop(name, s); o.position.set(x, y, z); o.rotation.y = ry; c.add(o); o.traverse(m => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } }); return o; }
+// highest point of an object straight down from (x, z): the top of the springs, the shelf, etc.
+function topAt(o, x, z) { o.updateMatrixWorld(true); const rc = new THREE.Raycaster(V(x, 5, z), V(0, -1, 0)); const h = rc.intersectObject(o, true)[0]; return h ? h.point.y : 0; }
+// a sheet over a body: two legs and a chest under cloth, the edges falling over the sides of the mattress
+function sheet(c, x, y, z0, z1, w, m) {
+  const L = z1 - z0, geo = new THREE.PlaneGeometry(w + 0.5, L, 40, 60); geo.rotateX(-Math.PI / 2); const p = geo.attributes.position;
+  for (let i = 0; i < p.count; i++) { const px = p.getX(i), pz = p.getZ(i), t = (pz + L / 2) / L; // t: 0 at the chest end, 1 at the feet
+    const leg = (dx) => Math.exp(-((px - dx) ** 2) / 0.012) * (0.11 - t * 0.03);
+    let h = Math.max(leg(-0.12), leg(0.12)) + (t < 0.35 ? 0.1 * Math.exp(-(px ** 2) / 0.06) * (1 - t / 0.35) : 0) + 0.04;
+    const over = Math.max(0, Math.abs(px) - w / 2); if (over > 0) h = 0.04 - over * 1.3; // hangs over the edge
+    if (t > 0.97) h -= (t - 0.97) * 8;
+    h += 0.008 * Math.sin(px * 40 + pz * 9) + 0.006 * Math.sin(pz * 31); // creases
+    p.setXYZ(i, px, h, pz); }
+  geo.computeVertexNormals(); const me = new THREE.Mesh(geo, m); me.position.set(x, y, (z0 + z1) / 2); me.castShadow = me.receiveShadow = true; c.add(me); return me;
+}
+// fingernail scratches and old blood on the inside of the lid: someone was in here before you
+function scratchTex() {
+  const { c: cv, g } = textCanvas(512, 512); g.clearRect(0, 0, 512, 512);
+  for (let k = 0; k < 7; k++) { const x0 = 120 + Math.random() * 270, y0 = 150 + Math.random() * 160, a = rnd(-0.4, 0.4) + Math.PI / 2, len = rnd(60, 180);
+    for (let f = 0; f < 4; f++) { g.strokeStyle = `rgba(${120 + Math.random() * 30},${88 + Math.random() * 20},62,${0.12 + Math.random() * 0.16})`; g.lineWidth = rnd(0.6, 1.3); g.beginPath();
+      const ox = Math.cos(a + Math.PI / 2) * f * 9, oy = Math.sin(a + Math.PI / 2) * f * 9; g.moveTo(x0 + ox, y0 + oy);
+      for (let s = 1; s <= 8; s++) g.lineTo(x0 + ox + Math.cos(a) * len * s / 8 + rnd(-2, 2), y0 + oy + Math.sin(a) * len * s / 8 + rnd(-2, 2)); g.stroke();
+      g.fillStyle = `rgba(45,8,4,${0.15 + Math.random() * 0.25})`; g.beginPath(); g.ellipse(x0 + ox + Math.cos(a) * len, y0 + oy + Math.sin(a) * len, 1.5, 3, a, 0, 7); g.fill(); } }
+  for (let k = 0; k < 30; k++) { g.fillStyle = `rgba(50,6,3,${Math.random() * 0.5})`; g.beginPath(); g.arc(Math.random() * 512, Math.random() * 512, rnd(1, 4), 0, 7); g.fill(); }
+  return canvasTex(cv);
+}
+
 const prologue = {
   title: 'THE LAST BREATH', sub: null, caught: 'GONE',
   dread: { off: true },
   build(c) {
-    c.e.setAtmosphere({ fog: 0x050606, density: 0.05, hemi: 0.12, hemiSky: 0xb8c8c0, hemiGround: 0x202420 });
-    const tile = surf('dirty_tiles', { size: 0.9, rough: 0.35 }), wall = surf('worn_cracked_plaster', { size: 2, color: 0xb8c0b8 }), steel = new THREE.MeshStandardMaterial({ color: 0x8a908c, metalness: 0.8, roughness: 0.35 });
-    c.floor(-2.5, -3, 2.5, 3, tile); c.ceil(-2.5, -3, 2.5, 3, wall, 2.7);
-    c.wallX(-2.5, 2.5, -3, { m: wall, h: 2.7 }); c.wallX(-2.5, 2.5, 3, { m: wall, h: 2.7, gaps: [{ at: 1.6, w: 1.0, h: 2.1 }] }); c.wallZ(-3, 3, -2.5, { m: wall, h: 2.7 }); c.wallZ(-3, 3, 2.5, { m: wall, h: 2.7 });
-    // the bed you are in, the rails, the drip
-    c.box(0, 0.45, -0.2, 1.0, 0.18, 2.1, new THREE.MeshStandardMaterial({ color: 0x7c827c, roughness: 0.95 }));
-    for (const sx of [-0.55, 0.55]) c.box(sx, 0.62, -0.2, 0.03, 0.25, 1.6, steel);
-    c.box(0, 0, -0.2, 0.9, 0.45, 1.9, steel);
-    c.box(-0.95, 0, -1.1, 0.04, 1.9, 0.04, steel); c.box(-0.95, 1.7, -1.1, 0.28, 0.25, 0.04, new THREE.MeshStandardMaterial({ color: 0xc8d8d0, transparent: true, opacity: 0.5, roughness: 0.1 }));
-    c.flags.mon = monitor(c, 0.95, 1.2, -0.9, -1.4);
-    // the strip light
-    const tube = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.05, 1.3), new THREE.MeshBasicMaterial({ color: 0xdfeee8, toneMapped: false })); tube.position.set(0, 2.66, 0); c.add(tube);
-    const L = c.e.points[0]; L.position.set(0, 2.4, 0); L.color.set(0xc8e8d0); L.intensity = 3.2; L.distance = 8; L.decay = 2;
-    c.flags.tube = tube; c.flags.L = L;
+    c.e.setAtmosphere({ fog: 0x07090a, density: 0.035, hemi: 0.16, hemiSky: 0x9aa8a4, hemiGround: 0x1a1c18 });
+    c.e.scene.environmentIntensity = 0.12;
+    const tile = surf('dirty_tiles', { size: 0.9, rough: 0.4 }), wall = surf('peeling_painted_wall', { size: 2.2, color: 0xa8b8ac }), ceil = surf('worn_cracked_plaster', { size: 2, color: 0x9a9a92 });
+    const W = 2.6, D0 = -3, D1 = 3, H = 2.8;
+    c.floor(-W, D0, W, D1, tile); c.ceil(-W, D0, W, D1, ceil, H);
+    c.wallX(-W, W, D0, { m: wall, h: H }); c.wallX(-W, W, D1, { m: wall, h: H, gaps: [{ at: 1.5, w: 1.0, h: 2.1 }] }); c.wallZ(D0, D1, -W, { m: wall, h: H }); c.wallZ(D0, D1, W, { m: wall, h: H });
+    // the corridor through the door: dark, one light far down it
+    c.floor(1.0, D1, 2.0, D1 + 9, tile); c.ceil(1.0, D1, 2.0, D1 + 9, ceil, H); c.wallZ(D1, D1 + 9, 1.0, { m: wall, h: H }); c.wallZ(D1, D1 + 9, 2.0, { m: wall, h: H }); c.wallX(1.0, 2.0, D1 + 9, { m: wall, h: H });
+    const far = c.e.points[1]; far.position.set(1.5, 2.4, D1 + 7.5); far.color.set(0xb8d0c0); far.intensity = 1.6; far.distance = 6; far.decay = 2;
+    c.windowPane(-W + 0.11, 1.5, -0.9, Math.PI / 2, 1.0, 1.1);
+    // the bed
+    const bed = place(c, 'old_bed_frame', BED.x, 0, BED.z, 0); c.flags.bed = bed;
+    const spring = topAt(bed, BED.x, BED.z) || 0.45, mt = spring + 0.16; c.flags.mt = mt;
+    const linen = new THREE.MeshStandardMaterial({ color: 0x9ea6a2, roughness: 0.95 });
+    const cloth = new THREE.MeshStandardMaterial({ color: 0xa9b1ab, roughness: 1, side: THREE.DoubleSide });
+    // mattress: flat under your legs, the head end raised so you sit propped up
+    c.mesh(new THREE.BoxGeometry(0.86, 0.16, BED.len * 0.62), linen, BED.x, spring + 0.08, BED.z + BED.len * 0.19);
+    const back = c.mesh(new THREE.BoxGeometry(0.86, 0.16, BED.len * 0.4), linen, BED.x, 0, 0); back.rotation.x = 0.62; back.position.set(BED.x, spring + 0.08 + 0.2, BED.z - BED.len * 0.31);
+    const pillow = c.mesh(new THREE.SphereGeometry(0.5, 24, 12), new THREE.MeshStandardMaterial({ color: 0xb0b4ae, roughness: 1 }), BED.x, 0, 0); pillow.scale.set(0.55, 0.13, 0.3); pillow.rotation.x = 0.62; pillow.position.set(BED.x, mt + 0.42, EYE.z - 0.22);
+    sheet(c, BED.x, mt, EYE.z + 0.15, BED.z + BED.len / 2 + 0.05, 0.86, cloth);
+    // the drip on its stand, the line running down to where your arm is
+    const steel = new THREE.MeshStandardMaterial({ color: 0x8a8e8a, metalness: 0.85, roughness: 0.35 });
+    const ivx = BED.x - 0.72, ivz = EYE.z - 0.25;
+    c.mesh(new THREE.CylinderGeometry(0.012, 0.012, 1.95, 8), steel, ivx, 0.98, ivz);
+    for (let k = 0; k < 5; k++) { const a = k / 5 * Math.PI * 2, leg = c.mesh(new THREE.CylinderGeometry(0.01, 0.01, 0.34, 6), steel, ivx + Math.cos(a) * 0.15, 0.04, ivz + Math.sin(a) * 0.15); leg.rotation.set(Math.sin(a) * 1.35, 0, -Math.cos(a) * 1.35); }
+    c.mesh(new THREE.TorusGeometry(0.06, 0.006, 6, 16), steel, ivx, 1.92, ivz);
+    const bag = c.mesh(new THREE.SphereGeometry(0.1, 16, 12), new THREE.MeshPhysicalMaterial({ color: 0xd8e4e0, transmission: 0.6, roughness: 0.15, transparent: true, opacity: 0.55 }), ivx, 1.72, ivz); bag.scale.set(0.9, 1.4, 0.35);
+    const tubeC = new THREE.CatmullRomCurve3([V(ivx, 1.55, ivz), V(ivx + 0.1, 1.1, ivz + 0.05), V(BED.x - 0.4, mt + 0.2, ivz + 0.55), V(BED.x - 0.22, mt + 0.1, ivz + 0.75)]);
+    c.mesh(new THREE.TubeGeometry(tubeC, 30, 0.0025, 5), new THREE.MeshStandardMaterial({ color: 0xd8dcd4, roughness: 0.3, transparent: true, opacity: 0.7 }));
+    // nightstand with the monitor; the medical box on the rack; the wheelchair in the corner, facing you
+    place(c, 'painted_wooden_nightstand', BED.x + 0.78, 0, EYE.z + 0.05, -Math.PI / 2);
+    c.flags.mon = monitor(c, BED.x + 0.78, 0.62 + 0.15, EYE.z + 0.05, -Math.PI / 2 - 0.5);
+    place(c, 'worn_metal_rack', -W + 0.32, 0, 1.6, Math.PI / 2);
+    place(c, 'medical_box', -W + 0.32, 1.9, 1.5, Math.PI / 2 + 0.3);
+    c.flags.chair = place(c, 'wheelchair_01', 1.7, 0, 2.0, Math.atan2(BED.x - 1.7, EYE.z - 2.0));
+    place(c, 'wall_clock', -1.1, 2.15, D1 - 0.11, Math.PI);
+    // the only light: a bare bulb in an iron shade on a chain over the bed
+    const lamp = place(c, 'hanging_industrial_lamp', BED.x, H, BED.z + 1.5, 0, 0.7), bulb = lamp;
+    const L = c.e.points[0]; L.position.set(BED.x, H - 0.98, BED.z + 1.5); L.color.set(0xf0e2c4); L.intensity = 3.4; L.distance = 7.5; L.decay = 1.8; L.castShadow = false;
+    c.flags.L = L; c.flags.bulb = bulb; c.flags.lamp = lamp;
     c.flush();
   },
   stages: [
-    { spawn: [0, -0.95, Math.PI], obj: '', async run(c) {
-      const g = c.g, a = g.audio, mon = c.flags.mon, L = c.flags.L, tube = c.flags.tube, n = cycle(g);
-      g.flashAllowed = false; still(c); g.engine.setFade(1); a.setReverb(0.15);
-      // lying on your back in the bed, head on the pillow
-      g.player.holdY = true; g.engine.rig.position.y = -0.78;
-      await c.sleep(1.5); g.engine.setFade(0);
-      c.say(n ? 'Again.' : 'You are in a hospital bed. You can hear your own heart.', 5);
-      // the ward: a cough down the hall, a voice too far away to make out, your breathing
-      let bt = 0; const breathe = c.onUpdate(dt => { bt -= dt; if (bt <= 0) { bt = 60 / Math.max(10, mon.bpm) * 3.2; a.breath(c.head().add(V(0, -0.1, 0.1)), 0.18, 1); } });
-      c.sfx('c_cough1', 2, 1.2, 4, { vol: 0.25 }); a.distantVoice(V(1.6, 1.5, 4), 0.1);
-      await c.sleep(6);
+    { spawn: [BED.x, EYE.z, Math.PI], obj: '', async run(c) {
+      const g = c.g, a = g.audio, mon = c.flags.mon, L = c.flags.L, bulb = c.flags.bulb, n = cycle(g), e = g.engine;
+      g.flashAllowed = false; still(c); e.setFade(1); e.fade = 1; a.setReverb(0.15);
+      // propped up in the bed: put your eyes just over the pillow, whatever your real height or whether you sit or stand
+      g.player.holdY = true; const eyeY = c.flags.mt + 0.62;
+      const settle = () => { e.rig.updateMatrixWorld(true); const hy = e.headPos(new THREE.Vector3()).y; e.rig.position.y += eyeY - hy; };
+      settle(); await c.sleep(0.6); settle(); await c.sleep(0.9); settle(); e.setFade(0);
+      c.say(n ? 'Again.' : 'A hospital bed. You can hear your own heart.', 5);
+      // the ward at night: a cough down the hall, a voice too far away to make out, your breathing
+      let bt = 0; const breathe = c.onUpdate(dt => { bt -= dt; if (bt <= 0) { bt = 60 / Math.max(10, mon.bpm) * 3.2; a.breath(c.head().add(V(0, -0.1, 0.1)), 0.16, 1); } });
+      c.sfx('c_cough1', 1.5, 1.4, 9, { vol: 0.25 }); a.distantVoice(V(1.5, 1.5, 9), 0.1);
+      await c.sleep(7);
       // it slows
       for (let k = 0; k < 40; k++) { mon.bpm = 72 - k * 1.5; await c.sleep(0.35); }
-      c.say('Someone says your name. It sounds very far away.', 4); a.distantVoice(V(-1, 1.6, 2), 0.16);
+      // while you are not looking, the wheelchair has turned and come closer
+      const ch = c.flags.chair; c.whenUnseen(ch.position, () => { ch.position.set(1.0, 0, 1.0); ch.rotation.y = Math.atan2(BED.x - 1.0, EYE.z - 1.0); c.sfx('creak1', 1.0, 0.5, 1.0, { vol: 0.25, rate: 0.7 }); }, 1.2);
+      c.say('Someone says your name. It sounds very far away.', 4); a.distantVoice(V(1.5, 1.6, 6), 0.16);
       for (let k = 0; k < 20; k++) { mon.bpm = Math.max(8, mon.bpm - 1.4); await c.sleep(0.4); }
-      // flatline
-      mon.flat = true; mon.bpm = 0; breathe.dead = true; a.flatline?.(true);
-      for (let k = 0; k < 14; k++) { const on = Math.random() < 0.5; L.intensity = on ? 3.2 : 0; tube.visible = on; await c.sleep(rnd(0.04, 0.22)); }
-      L.intensity = 0; tube.visible = false; await c.sleep(4);
-      a.flatline?.(false); a.silence(3); g.engine.setFade(1); await c.sleep(3.5);
-      // ---------- the coffin: the world is a box around your face
-      g.engine.clearWorld(); c.updaters.length = 0; c.hides.length = 0; c.inter.length = 0;
-      const plank = surf('weathered_planks', { size: 0.8, color: 0x6a5040 }), h = c.head(), cx = h.x, cz = h.z, hy = h.y;
-      const box = (x, y, z, w, hh, d) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, hh, d), plank); m.position.set(x, y, z); c.add(m); return m; };
-      box(cx, hy, cz - 0.32, 0.7, 2.6, 0.05); box(cx, hy, cz + 0.3, 0.7, 2.6, 0.05); box(cx - 0.33, hy, cz, 0.05, 2.6, 0.62); box(cx + 0.33, hy, cz, 0.05, 2.6, 0.62);
-      const lidM = box(cx, hy + 0.28, cz, 0.7, 0.05, 0.62);
-      c.e.setAtmosphere({ fog: 0, density: 0.5, hemi: 0.012, hemiSky: 0x806050, hemiGround: 0 });
-      g.engine.setFade(0); a.setReverb(0.02);
+      // flatline. The bulb dies slowly: a few long dips, not a strobe
+      mon.flat = true; mon.bpm = 0; breathe.dead = true; a.flatline(true);
+      const fig = hasDemon('damned') ? new DemonActor(c, 'damned', { dark: 0.3, fps: 4 }) : null;
+      if (fig) { fig.visible = false; fig.h.look = () => c.head(); }
+      for (let k = 0; k < 5; k++) {
+        const t0 = c.timeT; await c.until(() => { const f = Math.min(1, (c.timeT - t0) / 0.5); L.intensity = 3.4 * (1 - f * 0.92); return f >= 1; });
+        if (fig && k >= 2) { fig.visible = true; const p = k === 4 ? V(BED.x + 0.1, 0, BED.z + BED.len / 2 + 0.45) : ch.position; fig.place(p.x, p.z, 0); fig.faceTo(c.head().x, c.head().z); fig.play(k === 4 ? 'idle' : 'idle', 0.1, 0.001); }
+        await c.sleep(rnd(0.5, 0.9));
+        if (fig && k < 4) fig.visible = false;
+        if (k < 4) { L.intensity = 3.4 * rnd(0.5, 0.9); await c.sleep(rnd(0.6, 1.2)); }
+      }
+      L.intensity = 0; c.e.points[1].intensity = 0; a.flatline(false); a.silence(3);
+      await c.sleep(3); if (fig) fig.visible = false;
+      e.setFade(1); await c.sleep(2);
+      // ---------- the coffin: planks a hand's width from your face, whichever way you look
+      e.clearWorld(); c.updaters.length = 0; c.hides.length = 0; c.inter.length = 0;
+      const h = c.head(), f = e.headDir(new THREE.Vector3()); f.y = 0; f.normalize(); const r = V(-f.z, 0, f.x);
+      const plank = surf('weathered_planks', { size: 0.6, color: 0x8a6a52 }), grp = new THREE.Group(); grp.position.copy(h); grp.rotation.y = Math.atan2(-f.x, -f.z); c.add(grp);
+      const panel = (x, y, z, w, hh, d) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, hh, d), plank); m.position.set(x, y, z); grp.add(m); return m; };
+      // sides, back (under your head), top and bottom; the lid in front of your face is made of planks with gaps
+      panel(-0.31, -0.6, 0.02, 0.04, 1.6, 0.7); panel(0.31, -0.6, 0.02, 0.04, 1.6, 0.7); panel(0, -0.6, 0.34, 0.66, 1.6, 0.04); panel(0, 0.24, 0.02, 0.66, 0.04, 0.7);
+      const lid = new THREE.Group(); lid.position.set(0, -0.6, -0.27); grp.add(lid);
+      const cracks = new THREE.MeshBasicMaterial({ color: 0x5a3a18 });
+      for (let k = 0; k < 4; k++) { const pl = new THREE.Mesh(new THREE.BoxGeometry(0.155, 1.6, 0.035), plank); pl.position.x = -0.24 + k * 0.16; pl.rotation.z = rnd(-0.004, 0.004); lid.add(pl);
+        if (k < 3) { const gap = new THREE.Mesh(new THREE.PlaneGeometry(0.006, 1.6), cracks); gap.position.set(-0.16 + k * 0.16, 0, 0.03); lid.add(gap); } }
+      const scr = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.62), new THREE.MeshStandardMaterial({ map: scratchTex(), transparent: true, roughness: 0.9, depthWrite: false, color: 0x8a7a6a })); scr.position.set(0, 0.55, 0.019); lid.add(scr);
+      for (let k = 0; k < 8; k++) { const nail = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.006, 6), new THREE.MeshStandardMaterial({ color: 0x3a2a20, metalness: 0.7, roughness: 0.6 })); nail.rotation.x = Math.PI / 2; nail.position.set(-0.24 + (k % 4) * 0.16, (k < 4 ? 0.7 : 0.25), 0.02); lid.add(nail); }
+      // faint light leaking in between the planks, enough to see the grain and the scratches
+      const glow = c.e.points[0]; glow.position.copy(h).addScaledVector(f, 0.08).add(V(0, 0.12, 0)); glow.color.set(0xffb070); glow.intensity = 0.55; glow.distance = 1.3; glow.decay = 2;
+      c.e.setAtmosphere({ fog: 0, density: 0.3, hemi: 0.05, hemiSky: 0x9a7050, hemiGround: 0x100804 });
+      e.setFade(0); a.setReverb(0.02);
       await c.sleep(2);
       await verse(c, 'v_lowest');
-      // earth on the lid
-      for (let k = 0; k < 9; k++) { c.sfx(['thud2', 'thud5', 'thud7'], cx, hy + 0.6, cz, { vol: 0.7 - k * 0.05, rate: 0.6 }); a.clicks(V(cx, hy + 0.35, cz), 6, 0.12); await c.sleep(rnd(0.9, 1.6)); }
-      c.say('Push the lid.', 4);
-      const lid = c.interact(lidM, 'push the lid', () => {}, { range: 3 }); let pushes = 0;
-      await c.until(() => { if (lid.uses > pushes) { pushes = lid.uses; c.sfx('thud4', cx, hy + 0.3, cz, { vol: 0.8, rate: 0.8 }); } return pushes >= 3; });
-      // something knocks back. from inside.
+      // earth landing on the lid, and dust sifting through the gaps
+      for (let k = 0; k < 8; k++) { c.sfx(['thud2', 'thud5', 'thud7'], h.x + f.x * 0.5, h.y, h.z + f.z * 0.5, { vol: 0.7 - k * 0.05, rate: 0.6 }); a.clicks(V(h.x + f.x * 0.3, h.y + 0.1, h.z + f.z * 0.3), 6, 0.12); await c.sleep(rnd(0.9, 1.5)); }
+      // push: any trigger (or E / click), or shove the lid with your hands
+      c.say(e.xr ? 'Push the lid. (pull a trigger, or push it with your hands)' : 'Push the lid. (E or click)', 6);
+      let pushes = 0, cool = 0; const inp = g.input, hp = new THREE.Vector3(), prev = {};
+      await c.until(() => {
+        cool -= c.dt;
+        let hit = inp.pressed('use') || inp.pressed('useL');
+        // a shove: a hand moving quickly forward and up to where the lid is
+        if (e.xr) for (const s of ['left', 'right']) { const hd = inp.hands[s]; if (!hd) continue; hd.grip.getWorldPosition(hp); const d = hp.sub(c.head()).dot(f), v = prev[s] === undefined ? 0 : (d - prev[s]) / Math.max(c.dt, 1e-3); prev[s] = d; if (d > 0.2 && v > 0.7) hit = true; }
+        if (cool > 0) return false;
+        if (hit) { pushes++; cool = 0.7; lid.position.z = -0.29; g.after(0.15, () => lid.position.z = -0.27); c.sfx('thud4', h.x + f.x * 0.3, h.y, h.z + f.z * 0.3, { vol: 0.8, rate: 0.8 }); a.clicks(V(h.x + f.x * 0.2, h.y + 0.15, h.z + f.z * 0.2), 8, 0.2); }
+        return pushes >= 3;
+      });
+      // something knocks back. Not from outside: from beside you, in here
       await c.sleep(1.4); a.knock(a.earPos(1, 0.2, -0.2, 0.25), 3, 0.7);
       await c.sleep(2.2);
       if (n > 0) { a.ear('inhale', -1, 0.5); await c.sleep(2.4); a.ear('growl', -1, 0.45); await c.sleep(1.2); }
       else { a.ear('breath', -1, 0.4); await c.sleep(2.5); }
       // the bottom of the coffin is not there
-      c.sfx('rip1', cx, hy - 1, cz, { vol: 0.5, offset: 3, dur: 2 }); g.engine.setFade(1); await c.sleep(1.2);
-      g.player.holdY = true; let f = 0; c.onUpdate(dt => { f += dt; g.engine.rig.position.y -= f * 3 * dt; });
+      glow.intensity = 0; c.sfx('rip1', h.x, h.y - 1, h.z, { vol: 0.5, offset: 3, dur: 2 }); e.setFade(1); await c.sleep(1.2);
+      let fall = 0; c.onUpdate(dt => { fall += dt; e.rig.position.y -= fall * 3 * dt; });
       await c.sleep(2.5);
     } },
   ],
