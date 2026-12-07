@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { surf, gltf, character } from './assets.js';
 import { textCanvas, canvasTex } from './textures.js';
 import { bakeActor } from './cast.js';
+import { damnedCrowd, demon, has as hasDemon, variant, skin } from './demons.js';
 
 const _o = new THREE.Object3D();
 export const rnd = (a, b) => a + Math.random() * (b - a);
@@ -250,6 +251,11 @@ export function flesh(kind = 'burnt') {
 export function tickFlesh(c) { c.onUpdate(() => { for (const m of Object.values(fleshMats)) if (m.userData.sh) m.userData.sh.uniforms.uT.value = c.timeT; }); }
 // a crowd: list of [x, y, z, yaw, scale, tilt]; y is relative to the ground
 export function crowd(c, list, clip = 'sad_pose', t = 0.5, kind = 'burnt', { onGround = true, lie = false } = {}) {
+  // the AI-made damned replace the old robot figures; giants (scale 2+) are Watchers
+  const giant = list.length && (list[0][4] || 1) >= 2, dark = { shade: 0.3, burnt: 0.6, raw: 0.85, corpse: 0.55 }[kind] ?? 0.6;
+  const seed = list.length * 1.3 + (list[0] ? list[0][0] * 0.7 + list[0][2] * 0.3 : 0) + (lie ? 50 : 0);
+  if (giant && hasDemon('watcher') && damnedCrowd(c, list, { id: 'watcher', onGround, lie, dark: dark * 0.8, seed, scale: 0.5, low: true })) return null;
+  if (damnedCrowd(c, list, { onGround, lie, dark, seed })) return null;
   const im = new THREE.InstancedMesh(bakePose(clip, t), flesh(kind), list.length);
   list.forEach(([x, y, z, r, s = 1, tilt = 0], i) => {
     const gy = onGround && c.ground ? c.ground(x, z) : 0;
@@ -344,6 +350,7 @@ export function realMat(src, kind, sc = 1) {
 // list: [x, y, z, yaw, scale, tilt]. ids cycle through the cast. lie: on their backs.
 export const POSES = [['sad_pose', 0.5], ['idle', 0.3], ['idle', 1.4], ['sneak_pose', 0.5], ['agree', 0.7], ['headShake', 0.5], ['walk', 0.15], ['walk', 0.55]];
 export function crowdReal(c, list, { ids = ['mama', 'dale', 'doll'], clip, t = 0.5, poses = clip ? [[clip, t]] : POSES, kind = 'burnt', onGround = true, lie = false } = {}) {
+  if (damnedCrowd(c, list, { onGround, lie, dark: { shade: 0.3, burnt: 0.6, raw: 0.85, corpse: 0.55 }[kind] ?? 0.6, seed: list.length + (list[0] ? list[0][0] + list[0][2] : 0) })) return;
   const groups = new Map();
   list.forEach((it, i) => { const id = ids[i % ids.length], pi = Math.floor(i / ids.length + i * 0.37) % poses.length, key = id + '|' + pi; if (!groups.has(key)) groups.set(key, { id, pose: poses[pi], pi, L: [] }); groups.get(key).L.push(it); });
   for (const { id, pose, pi, L } of groups.values()) {
@@ -357,11 +364,26 @@ export function crowdReal(c, list, { ids = ['mama', 'dale', 'doll'], clip, t = 0
 }
 
 // ================================================================ DEMONS (original; drawn from Scripture)
-function bodyMesh(c, id, clip, t, roll, kind) { const g = new THREE.Group(); for (const { geo, mat } of bakeActor(c.g, id, clip, t, roll)) { const m = new THREE.Mesh(geo, realMat(mat, kind)); m.userData.shared = true; m.frustumCulled = false; g.add(m); } return g; }
+let bodySeed = 0;
+function bodyMesh(c, id, clip, t, roll, kind) {
+  const g = new THREE.Group();
+  if (hasDemon('damned')) { // a reshaped damned body, different every time
+    const V = variant('damned', ++bodySeed * 3.7 + (roll || 0)), mat = skin(V.mat, { dark: { shade: 0.3, burnt: 0.6, raw: 0.85, corpse: 0.5 }[kind] ?? 0.6, wet: 0.6 });
+    const m = new THREE.Mesh(V.geo, mat); m.userData.shared = true; m.frustumCulled = false; g.add(m); c.onUpdate(() => { mat.userData.u.uT.value = c.timeT; }); return g;
+  } for (const { geo, mat } of bakeActor(c.g, id, clip, t, roll)) { const m = new THREE.Mesh(geo, realMat(mat, kind)); m.userData.shared = true; m.frustumCulled = false; g.add(m); } return g; }
 
 // LEGION — "My name is Legion: for we are many" (Mark 5:9). The damned fused into one body that turns to face you.
 export function legion(c, x, z, { kind = 'corpse', scale = 1.35 } = {}) {
   const root = new THREE.Group(), gy = c.ground ? c.ground(x, z) : 0; root.position.set(x, gy, z); c.add(root); c.e.colliders.add(x - 1.3, z - 1.3, x + 1.3, z + 1.3);
+  if (hasDemon('legion')) { // the AI-made mass of bodies: it breathes, shudders, and turns to keep facing you
+    const L = demon(c, 'legion', 7.7, { dark: 0.55, wet: 0.8, scale: scale * 0.85 }); root.add(L.root);
+    let yaw = 0; const tmp = new THREE.Vector3();
+    c.onUpdate(dt => {
+      const h = c.head(); const want = Math.atan2(h.x - root.position.x, h.z - root.position.z); let d = want - yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); yaw += d * Math.min(1, dt * 0.6); root.rotation.y = yaw;
+      const b = 1 + Math.sin(c.timeT * 1.3) * 0.03; L.mesh.scale.set(b, 2 - b, b); L.mesh.rotation.z = Math.sin(c.timeT * 9) > 0.96 ? 0.05 : 0;
+    });
+    return { root, get pos() { return root.position; }, head: () => tmp.set(root.position.x, root.position.y + 2.6 * scale, root.position.z) };
+  }
   const core = bodyMesh(c, 'dale', 'idle', 0.3, 0.4, kind); core.scale.set(1.25 * scale, 1.1 * scale, 1.25 * scale); root.add(core);
   const limbs = [];
   const spec = [['mama', 'sad_pose', 0.5, 1.2], ['doll', 'agree', 0.7, -1.4], ['dale', 'sneak_pose', 0.5, 0.9], ['mama', 'headShake', 0.5, -1.1], ['doll', 'idle', 1.4, 1.5], ['dale', 'walk', 0.55, -0.7], ['mama', 'idle', 0.3, 0.6], ['dale', 'agree', 0.7, 1.3], ['doll', 'sneak_pose', 0.5, -0.9], ['mama', 'walk', 0.15, 0.8]];
@@ -385,8 +407,11 @@ export function legion(c, x, z, { kind = 'corpse', scale = 1.35 } = {}) {
 export function nephilim(c, { n = 2, near = 26, far = [38, 60], kind = 'corpse' } = {}) {
   const gs = [];
   for (let i = 0; i < n; i++) {
-    const b = bodyMesh(c, i % 2 ? 'mama' : 'dale', i % 2 ? 'sad_pose' : 'idle', i % 2 ? 0.5 : 0.3, i % 2 ? 1.45 : -1.3, kind);
-    b.scale.set(0.95, 2.7, 0.95); c.add(b); b.visible = false; gs.push({ b, t: 99, seen: 0 });
+    // the Watchers (Jude 6): each its own body; stretched damned stand in until watcher.glb exists
+    const W = hasDemon('watcher') ? demon(c, 'watcher', 50 + i * 13.3, { shape: { dropL: 0.6 + i * 0.1, dropR: 0.7, fwdL: 0, fwdR: 0 }, dark: 0.45, fps: 4 })
+      : hasDemon('damned') ? demon(c, 'damned', 50 + i * 13.3, { scale: 2, shape: { leg: 1.3, torso: 1.2, neck: 0.25, armL: 1.5, armR: 1.45, dropL: 0.7, dropR: 0.75, fwdL: 0, fwdR: 0 }, dark: 0.4, fps: 4 }) : null;
+    let b; if (W) { b = W.root; W.look = () => c.head(); } else { b = bodyMesh(c, i % 2 ? 'mama' : 'dale', i % 2 ? 'sad_pose' : 'idle', i % 2 ? 0.5 : 0.3, i % 2 ? 1.45 : -1.3, kind); b.scale.set(0.95, 2.7, 0.95); c.add(b); }
+    b.visible = false; gs.push({ b, t: 99, seen: 0 });
   }
   const f = new THREE.Vector3(), d = new THREE.Vector3();
   const put = g => { const h = c.head(); c.e.headDir(f); f.y = 0; f.normalize(); const a = Math.atan2(f.x, f.z) + (Math.random() - 0.5) * 1.9, r = far[0] + Math.random() * (far[1] - far[0]);
@@ -416,7 +441,13 @@ function wing() {
   for (let i = 0; i < 40; i++) { g.beginPath(); const x = 30 + Math.random() * 200; g.moveTo(x, 20 + Math.random() * 30); g.lineTo(x + 10, 60 + Math.random() * 40); g.stroke(); }
   return wingTex = canvasTex(cv);
 }
+let locustSeed = 0;
 export function locustDemon(c) {
+  if (hasDemon('locust')) { // the AI-made locust, each one reshaped, with a shudder of the body in flight
+    const L = demon(c, 'locust', 90 + ++locustSeed * 11.3, { dark: 0.5, glow: 0.3 }), ph = Math.random() * 6;
+    c.onUpdate(() => { const t = c.timeT + ph; L.mesh.rotation.z = Math.sin(t * 31) * 0.04; L.mesh.position.y = Math.sin(t * 2.3) * 0.15; L.mesh.rotation.x = Math.sin(t * 1.7) * 0.12; });
+    return L.root;
+  }
   const root = new THREE.Group(); c.add(root);
   const body = bodyMesh(c, 'dale', 'sneak_pose', 0.5, -0.6, 'burnt'); body.rotation.x = Math.PI / 2; body.position.set(0, 0.35, -0.9); root.add(body);
   const wm = new THREE.MeshStandardMaterial({ map: wing(), transparent: true, side: THREE.DoubleSide, depthWrite: false, roughness: 0.6, emissive: 0x200800 });

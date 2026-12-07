@@ -136,8 +136,8 @@ export class Audio {
     } else if (kind === 'low') {
       const o = c.createOscillator(), g = c.createGain(); o.type = 'triangle'; o.frequency.value = 31;
       o.connect(g); g.connect(dest); this._env(g, at, 1.5, 0.7, 2, 2); o.start(at); o.stop(at + 6);
-    } else if (kind === 'chime') {
-      [880, 1318, 1760].forEach((fr, i) => { const o = c.createOscillator(), g = c.createGain(); o.frequency.value = fr * (1 + (Math.random() - 0.5) * 0.01); o.connect(g); g.connect(dest); this._env(g, at + i * 0.07, 0.005, 0.12, 0.01, 1.5); o.start(at); o.stop(at + 2.5); });
+    } else if (kind === 'chime') { // (the old bright chime is gone: a whisper instead)
+      this.beep(1000, 0, 0.06);
     } else if (kind === 'wrong') {
       [440, 466].forEach(fr => { const o = c.createOscillator(), g = c.createGain(); o.type = 'square'; o.frequency.value = fr; o.connect(g); g.connect(dest); this._env(g, at, 0.005, 0.06, 0.3, 0.05); o.start(at); o.stop(at + 0.5); });
     }
@@ -150,9 +150,23 @@ export class Audio {
       const l = 0.01 + Math.random() * 0.05; g.gain.setValueAtTime(0.05, at); g.gain.setValueAtTime(0, at + l); o.start(at); o.stop(at + l + 0.01); at += l + Math.random() * 0.03;
     }
   }
+  // UI and message cue: no tone (a bright chirp read as a cheerful game fairy). A faint ghostly whisper instead,
+  // a few breathy syllables from one side, falling away. f only shades the voice: higher f, a slightly higher mouth.
   beep(f = 1000, d = 0.08, v = 0.08) {
-    if (!this.ctx) return; const c = this.ctx, at = this.t, o = c.createOscillator(), g = c.createGain(); o.type = 'square'; o.frequency.value = f;
-    o.connect(g); g.connect(this.dry); this._env(g, at, 0.003, v, d, 0.02); o.start(at); o.stop(at + d + 0.1);
+    if (!this.ctx) return; const c = this.ctx, at = this.t, dur = 0.45 + Math.random() * 0.5;
+    const n = this._noise(dur + 0.4, at), hp = c.createBiquadFilter(), bp = c.createBiquadFilter(), pk = c.createBiquadFilter(), g = c.createGain(), pan = c.createStereoPanner();
+    hp.type = 'highpass'; hp.frequency.value = 700; bp.type = 'bandpass'; bp.Q.value = 4; pk.type = 'peaking'; pk.gain.value = 9; pk.Q.value = 3;
+    pan.pan.value = (Math.random() < 0.5 ? -1 : 1) * (0.5 + Math.random() * 0.5);
+    n.connect(hp); hp.connect(bp); bp.connect(pk); pk.connect(g); g.connect(pan); pan.connect(this.master);
+    const vol = Math.min(0.06, v * 0.9), shade = Math.min(1.3, Math.max(0.8, f / 1100));
+    g.gain.setValueAtTime(0.0001, at); let t = at;
+    while (t < at + dur) {
+      const syl = 0.06 + Math.random() * 0.12;
+      bp.frequency.setValueAtTime((1300 + Math.random() * 1800) * shade, t); pk.frequency.setValueAtTime((2400 + Math.random() * 2200) * shade, t);
+      g.gain.linearRampToValueAtTime(vol * (0.3 + Math.random() * 0.7) * (1 - (t - at) / dur * 0.6), t + syl * 0.35);
+      g.gain.linearRampToValueAtTime(0.0001, t + syl);
+      t += syl + (Math.random() < 0.25 ? 0.08 + Math.random() * 0.15 : 0.015);
+    }
   }
   knock(pos, n = 3, vol = 0.8) {
     if (!this.ctx) return; for (let i = 0; i < n; i++) this.step('wood', pos, vol, i * (0.25 + Math.random() * 0.1));

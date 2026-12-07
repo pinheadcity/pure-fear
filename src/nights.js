@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { Actor, voice } from './cast.js';
 import { SOULS } from './lines.js';
+import { DemonActor, has as hasDemon } from './demons.js';
 import { legion, nephilim, locusts, crowdReal, realMat, rnd, fbm2, ridged, smooth, hellSky, terrain, rocks, pitWall, plume, fire, particles, lava, crowd, tickFlesh, chain, worms, swarm, wind, fireRoar, buzz, gnash, rumble } from './hell.js';
 import { textCanvas, canvasTex } from './textures.js';
 
@@ -9,7 +10,9 @@ const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const pick = a => a[(Math.random() * a.length) | 0];
 
 // ------------------------------------------------------------------ shared
-function actor(c, id, x, z, yaw, anim = 'idle', dy = 0) { const a = new Actor(c.g, id); a.place(x, z, yaw, (c.ground ? c.ground(x, z) : 0) + dy); a.play(anim); c.onUpdate(dt => a.update(dt)); return a; }
+// the old cast is replaced by the AI-made demons when they are present; 'gadarene' asks for the man among the tombs
+function actor(c, id, x, z, yaw, anim = 'idle', dy = 0) {
+  const a = hasDemon('damned') ? new DemonActor(c, id === 'gadarene' && hasDemon('gadarene') ? 'gadarene' : 'damned') : new Actor(c.g, id === 'gadarene' ? 'dale' : id); a.place(x, z, yaw, (c.ground ? c.ground(x, z) : 0) + dy); a.play(anim); c.onUpdate(dt => a.update(dt)); return a; }
 const verse = (c, id) => voice(c.g, id, null, 1.0);
 // souls that speak when you come close. pts: [x, z]
 function murmurs(c, pts, r = 3) {
@@ -40,14 +43,14 @@ function farLight(c, x, y, z, color, size) {
 function scatter(n, x0, x1, z0, z1, keep = () => true) { const out = []; let k = 0; while (out.length < n && k++ < n * 20) { const x = rnd(x0, x1), z = rnd(z0, z1); if (keep(x, z)) out.push([x, z]); } return out; }
 function still(c) { c.g.player.enabled = false; }
 // give a live cast member the look of the damned
-function taint(a, kind) { a.root.updateMatrixWorld(true); a.model.traverse(o => { if (o.isMesh && o.material) o.material = realMat(o.material, kind, o.matrixWorld.getMaxScaleOnAxis()); }); return a; }
+function taint(a, kind) { if (a instanceof DemonActor) return a; a.root.updateMatrixWorld(true); a.model.traverse(o => { if (o.isMesh && o.material) o.material = realMat(o.material, kind, o.matrixWorld.getMaxScaleOnAxis()); }); return a; }
 const _f = new THREE.Vector3(), _d = new THREE.Vector3();
 // is this point inside the player's view?
 function seen(c, p, cone = 0.5) { const h = c.head(); c.e.headDir(_f); _f.y = 0; _f.normalize(); _d.set(p.x - h.x, 0, p.z - h.z); const l = _d.length(); return l < 0.6 || _f.dot(_d) / l > cone; }
 // One of the dead follows you. Every time you look away it is closer. When you finally turn and it is
 // right behind you, it stares; look away again and it is gone, far back, starting over.
 function stalker(c, id, kind, { far = 18, near = 1.4, shrink = 0.7, wait = 1.4 } = {}) {
-  const g = c.g, a = taint(actor(c, id, 0, 400, 0, 'sad_pose'), kind).deform({ roll: id === 'mama' ? 1.35 : -1.2 }); a.visible = false;
+  const g = c.g, a = taint(actor(c, 'gadarene', 0, 400, 0, 'sad_pose'), kind).deform({ roll: id === 'mama' ? 1.35 : -1.2 }); a.visible = false;
   let d = far, t = 0, met = false, quiet = 3, on = false;
   const put = () => { const h = c.head(); c.e.headDir(_f); _f.y = 0; _f.normalize(); const ang = Math.atan2(-_f.x, -_f.z) + rnd(-0.7, 0.7);
     const x = h.x + Math.sin(ang) * d, z = h.z + Math.cos(ang) * d; a.place(x, z, 0, c.ground ? c.ground(x, z) : 0); a.faceTo(h.x, h.z); a.play('sad_pose', 0); a.visible = true; };
