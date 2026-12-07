@@ -153,9 +153,9 @@ export class Engine {
   headPos(out = new THREE.Vector3()) { return this.camera.getWorldPosition(out); }
   headDir(out = new THREE.Vector3()) { return this.camera.getWorldDirection(out); }
   headYaw() { const d = this.headDir(this._v); return Math.atan2(-d.x, -d.z); }
-  setFade(target, color) { this.fadeTarget = target; if (color !== undefined) this.fadeMesh.material.color.set(color); }
+  setFade(target, color, speed = 2.5) { this.fadeTarget = target; this.fadeSpeed = speed; if (color !== undefined && color !== null) this.fadeMesh.material.color.set(color); }
   updateFade(dt) {
-    const k = Math.min(1, dt * 2.5);
+    const k = Math.min(1, dt * (this.fadeSpeed || 2.5));
     this.fade += (this.fadeTarget - this.fade) * k;
     if (Math.abs(this.fade - this.fadeTarget) < 0.003) this.fade = this.fadeTarget;
     this.fadeMesh.material.opacity = this.fade;

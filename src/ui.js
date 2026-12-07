@@ -113,21 +113,25 @@ export class HUD {
   constructor(game) {
     this.g = game;
     const { c, g } = textCanvas(1024, 512); this.c = c; this.ctx = g; this.tex = canvasTex(c);
-    this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 0.5), new THREE.MeshBasicMaterial({ map: this.tex, transparent: true, depthTest: false, fog: false }));
+    // toneMapped off: text keeps its own brightness however dark the exposure of the scene behind it
+    this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 0.5), new THREE.MeshBasicMaterial({ map: this.tex, transparent: true, depthTest: false, fog: false, toneMapped: false }));
     this.mesh.position.set(0, -0.08, -1.1); this.mesh.renderOrder = 19000;
     game.engine.camera.add(this.mesh);
     this.msgs = []; this.prompt = ''; this.objective = ''; this.objT = 0; this.dirty = true; this.batteryShown = -1; this.lieBattery = null;
     this.subtitle = ''; this.subT = 0; this.reticle = false; this.extra = '';
   }
   msg(text, dur = 4, style = 'sys') { this.msgs.push({ text, t: dur, style, age: 0 }); if (this.msgs.length > 3) this.msgs.shift(); this.dirty = true; if (style === 'sys') this.g.audio.beep(660, 0.04, 0.03); }
-  sub(text, dur = 5, color) { this.subtitle = text; this.subColor = color || null; this.subT = dur; this.dirty = true; }
+  sub(text, dur = 5, color) { this.subtitle = text; this.subColor = color || null; this.subT = dur; this.subAge = 0; this.dirty = true; }
   setObjective(t, show = true) { this.objective = t; this.objT = show ? 7 : 0; this.dirty = true; }
+  // how far in front of your eyes the text floats (metres). Inside a coffin it must sit nearer than the lid,
+  // or the eyes are asked to focus through the wood.
+  setDepth(d = 1.1) { const k = d / 1.1; this.mesh.position.set(0, -0.08 * k, -d); this.mesh.scale.setScalar(k); }
   setPrompt(p) { if (p !== this.prompt) { this.prompt = p; this.dirty = true; } }
   update(dt) {
     for (const m of this.msgs) { m.t -= dt; m.age += dt; if (m.style === 'glitch') this.dirty = true; }
     const n = this.msgs.length; this.msgs = this.msgs.filter(m => m.t > 0); if (n !== this.msgs.length) this.dirty = true;
     if (this.objT > 0) { this.objT -= dt; if (this.objT <= 0) this.dirty = true; }
-    if (this.subT > 0) { this.subT -= dt; if (this.subT <= 0) { this.subtitle = ''; this.dirty = true; } }
+    if (this.subT > 0) { this.subT -= dt; this.subAge = (this.subAge || 0) + dt; if (this.subAge < 0.7 || this.subT < 0.9) this.dirty = true; if (this.subT <= 0) { this.subtitle = ''; this.dirty = true; } }
     const b = Math.ceil(this.g.player.battery);
     if (b !== this.batteryShown) { this.batteryShown = b; this.dirty = true; }
     if (this.dirty) this.render();
@@ -148,7 +152,16 @@ export class HUD {
     if (this.objT > 0 && this.objective) {
       g.font = `24px ${FONT}`; g.fillStyle = `rgba(200,200,180,${Math.min(1, this.objT)})`; wrapText(g, 'OBJECTIVE: ' + this.objective, W / 2, 232, 760, 28);
     }
-    if (this.subtitle) { g.font = `${this.subColor ? 'bold ' : 'italic '}26px ${FONT}`; g.fillStyle = 'rgba(0,0,0,0.55)'; g.fillRect(112, 312, 800, 112); g.fillStyle = this.subColor || 'rgba(210,210,210,0.9)'; wrapText(g, this.subtitle, W / 2, 342, 760, 32); }
+    // captions: no box, a serif face with a soft dark halo, fading in and out. "WHO:  text" puts the speaker
+    // (or the verse reference) small underneath, like a title card, instead of in front of the words.
+    if (this.subtitle) {
+      const a = Math.min(1, this.subAge * 1.6, this.subT * 1.25), m = this.subtitle.match(/^([A-Z0-9 :'.]+):\s+(.*)$/), who = m ? m[1] : '', text = m ? m[2] : this.subtitle;
+      g.save(); g.shadowColor = 'rgba(0,0,0,0.95)'; g.shadowBlur = 14;
+      g.font = `italic 34px Georgia, "Times New Roman", serif`; g.fillStyle = (this.subColor && this.subColor !== '#d8c8a8' ? this.subColor : 'rgb(226,218,202)'); g.globalAlpha = a * 0.95;
+      const yEnd = wrapText(g, text, W / 2, 352, 820, 42);
+      if (who) { g.font = `18px Georgia, "Times New Roman", serif`; g.globalAlpha = a * 0.6; g.fillStyle = 'rgb(200,190,170)'; g.fillText(who.split('').join(String.fromCharCode(8202)), W / 2, yEnd + 4); }
+      g.restore();
+    }
     if (this.prompt) { g.font = `bold 28px ${FONT}`; g.fillStyle = 'rgba(230,230,220,0.9)'; g.fillText(this.prompt, W / 2, 300); }
     if (this.reticle && !this.g.engine.xr) { g.fillStyle = 'rgba(255,255,255,0.5)'; g.fillRect(W / 2 - 2, 256 + 80 - 2, 4, 4); }
     // battery (top-left of lower area). May lie.

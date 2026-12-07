@@ -58,7 +58,7 @@ class Game {
     for (const h of [...this.hunters, ...this.watchers]) for (const e of h.ch?.extras || []) e.mesh.removeFromParent();
     this.engine.clearWorld(); this.hunters = []; this.watchers = []; this.timers.length = 0;
     this.player.floorCheck = null; this.player.ground = null; this.player.holdY = false; this.player.enabled = true; this.flashAllowed = false; this.flashDim = 1; this.player.inventory.clear();
-    this.onSpotted = null; this.dialogue.stop(); this.audio.birds(false); this.player.speed = 2.1; this.player.stamina = 1; this.hud.subtitle = ''; this.hud.subT = 0;
+    this.onSpotted = null; this.dialogue.stop(); this.audio.birds(false); this.player.speed = 2.1; this.player.stamina = 1; this.hud.setDepth(1.1); this.hud.subtitle = ''; this.hud.subT = 0;
     this.panel.hide(); this.modal = null; this.reader.hide(); this.exitHide(true); this.dread = 0; this.directorDread = 0; this.audio.setDread(0); this.audio.setRumble?.(0); this.audio.heartRate = 0; this.audio.ambience(null);
     this.engine.fadeMesh.material.color.set(0); this.hudPrompt = null;
   }
