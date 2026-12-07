@@ -128,7 +128,13 @@ mat3 rotZ(float a){ float c = cos(a), s = sin(a); return mat3(c,s,0, -s,c,0, 0,0
 vec3 turnAt(vec3 p, vec3 piv, vec3 a, float w){ return piv + rotY(a.y * w) * rotX(a.x * w) * rotZ(a.z * w) * (p - piv); }
 ` + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
   vP = position;
-  ${live ? `transformed = turnAt(transformed, uShL, uArmL, aW.y); transformed = turnAt(transformed, uShR, uArmR, aW.z); transformed = turnAt(transformed, uNeck, uHead, aW.x);` : ''}`);
+  ${live ? `transformed = turnAt(transformed, uShL, uArmL, aW.y); transformed = turnAt(transformed, uShR, uArmR, aW.z); transformed = turnAt(transformed, uNeck, uHead, aW.x);` : `
+  #ifdef USE_INSTANCING
+    // the crowd is never quite still: each one rocks, slowly, at its own pace (weeping), heads hanging lower on the swing
+    float fid = instanceMatrix[3].x * 1.7 + instanceMatrix[3].z * 3.1; float sp = 0.45 + fract(fid * 0.37) * 0.5;
+    float sw = sin(uT * sp + fid) * (0.5 + 0.5 * sin(uT * 0.13 + fid * 2.0));
+    transformed.z += sw * 0.045 * position.y; transformed.y -= max(0.0, sw) * 0.02 * position.y * aW.x * 4.0;
+  #endif`}`);
     sh.fragmentShader = 'uniform float uT; varying vec3 vP;\n' + NOISE + '\n' + sh.fragmentShader.replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
   float wetN = vn(vP * 9.0 + vec3(0.0, -uT * 0.15, 0.0)); roughnessFactor = clamp(roughnessFactor - smoothstep(0.6, 0.85, wetN) * ${(wet * 0.6).toFixed(2)}, 0.35, 1.0);`)
       .replace('#include <map_fragment>', `#include <map_fragment>
@@ -160,8 +166,9 @@ export function demon(c, id, seed = Math.random() * 1000, o = {}) {
       want.head.set((R() - 0.4) * (big ? 1.4 : 0.4), (R() - 0.5) * (big ? 2.2 : 0.6), (R() - 0.5) * (big ? 1.6 : 0.3));
       want.l.set((R() - 0.5) * 0.8, 0, (R() - 0.5) * 0.6); want.r.set((R() - 0.5) * 0.8, 0, (R() - 0.5) * 0.6);
     }
-    if (h.look) { // the head keeps turning toward you, past where a neck should stop
-      const t = h.look(), p = root.position; const a = Math.atan2(t.x - p.x, t.z - p.z) - root.rotation.y;
+    const t = h.look && h.look();
+    if (t) { // the head keeps turning toward you, past where a neck should stop
+      const p = root.position; const a = Math.atan2(t.x - p.x, t.z - p.z) - root.rotation.y;
       want.head.y = Math.atan2(Math.sin(a), Math.cos(a)) * 1.15;
     }
     acc += dt; if (acc < 1 / fps) return; const k = Math.min(1, acc * (R() < 0.1 ? 30 : 5)); acc = 0;
@@ -177,7 +184,8 @@ export class DemonActor {
   constructor(c, id = 'damned', o = {}) {
     this.c = c; this.g = c.g; this.id = id;
     this.h = demon(c, id, o.seed ?? 200 + ++actorSeed * 17.9, o); this.root = this.h.root; this.model = this.h.mesh;
-    this.height = this.h.V.h * (o.scale || 1); this.state = 'idle'; this.ts = 1; this.ph = Math.random() * 6; this.yaw = 0;
+    this.height = this.h.V.h * (o.scale || 1); this.state = 'idle'; this.ts = 1; this.ph = Math.random() * 6; this.yaw = 0; this.crawl = !!o.crawl;
+    if (this.crawl) this.height = 0.7;
     c.onUpdate(dt => this._tick(dt));
   }
   get pos() { return this.root.position; }
@@ -198,7 +206,15 @@ export class DemonActor {
   _tick(dt) {
     const m = this.model, t = (this.c.timeT + this.ph) * this.ts;
     if (this.ts < 0.01) return;
-    if (this.state === 'walk') { // a limp: one step lands hard, the other drags
+    if (this.crawl) { // on all fours, belly almost on the ground; moving, it scuttles in uneven bursts
+      const mv = this.state === 'walk' || this.state === 'run', sp = this.state === 'run' ? 11 : 6, s = Math.sin(t * sp);
+      // tipped forward onto its face (head toward +z), pulled back so it crawls around its own centre
+      m.rotation.x = 1.32 + (mv ? s * 0.06 : 0); m.position.y = 0.32 + (mv ? Math.abs(s) * 0.07 : Math.sin(t * 0.8) * 0.01); m.position.z = -0.9;
+      m.rotation.z = mv ? Math.sin(t * sp * 0.5) * 0.14 : 0; return;
+    }
+    if (this.state === 'run') { // a sprint that is all wrong: bent double, jerking side to side
+      const s = Math.sin(t * 10); m.position.y = Math.abs(s) * 0.09; m.rotation.x = 0.42 + Math.abs(s) * 0.08; m.rotation.z = s * 0.16;
+    } else if (this.state === 'walk') { // a limp: one step lands hard, the other drags
       const s = Math.sin(t * 5.5); m.position.y = Math.abs(s) * 0.06 - (s > 0 ? 0.03 : 0); m.rotation.z = s * 0.09; m.rotation.x = 0.12 + Math.abs(Math.cos(t * 5.5)) * 0.05;
     } else if (this.state === 'agree') { m.rotation.x = Math.sin(t * 3) * 0.08; m.position.y = 0; m.rotation.z = 0; }
     else { m.position.y = 0; m.rotation.z = Math.sin(t * 0.7) * 0.02; m.rotation.x = Math.sin(t * 0.4) * 0.03; }
@@ -229,24 +245,52 @@ export function lowPoly(geo, cell = 0.035) {
   lowCache.set(geo, g); return g;
 }
 
+// a crowd that can all turn to look at you at once: returns { turnTo(x, z, k), reset() }
+export function watchingCrowd(c, list, o = {}) {
+  const parts = []; const ok = damnedCrowd(c, list, { ...o, collect: parts }); if (!ok) return null;
+  let k = 0, target = null, last = null;
+  c.onUpdate(dt => {
+    const want = target ? 1 : 0; if (!last || Math.abs(k - want) < 0.001) return; k += (want - k) * Math.min(1, dt * (target ? 2.5 : 0.6));
+    for (const { im, items } of parts) {
+      items.forEach((it, i) => {
+        const a = Math.atan2(last.x - it.x, last.z - it.z); let d = a - it.r; d = Math.atan2(Math.sin(d), Math.cos(d)); const yaw = it.r + d * k;
+        _o.position.set(it.x, it.y, it.z); _o.rotation.set(it.tilt, yaw, 0); _o.scale.copy(it.s); _o.updateMatrix(); im.setMatrixAt(i, _o.matrix);
+      });
+      im.instanceMatrix.needsUpdate = true;
+    }
+  });
+  return { turnTo(p) { target = p ? { x: p.x, z: p.z } : null; if (target) last = target; }, get k() { return k; } };
+}
+
 // Many of the damned at once, none alike: each figure gets its own reshaped body when the count is small;
 // big crowds share a pool of distinct bodies, with every instance scaled and turned differently.
 // list: [x, y, z, yaw, scale, tilt]
 const _o = new THREE.Object3D();
-export function damnedCrowd(c, list, { id = 'damned', pool = 10, onGround = true, lie = false, dark = 0.6, seed = 1, scale = 1, low = list.length > 2 } = {}) {
+// crowd postures: arms hanging or clutching, bent, heads down or lolled (no one stands in the A-pose they were made in)
+function crowdShape(R) {
+  const k = R();
+  if (k < 0.35) return { dropL: 0.75 + R() * 0.15, dropR: 0.7 + R() * 0.2, fwdL: R() * 0.3, fwdR: R() * 0.3, hunch: 0.25 + R() * 0.35, nod: 0.3 + R() * 0.4 };     // hanging, head down
+  if (k < 0.6) return { dropL: 0.55 + R() * 0.2, dropR: 0.55 + R() * 0.2, fwdL: 1.1 + R() * 0.4, fwdR: 1.1 + R() * 0.4, hunch: 0.5 + R() * 0.3, nod: 0.5 };         // hands over the face
+  if (k < 0.8) return { dropL: 0.8, dropR: -0.1 + R() * 0.3, fwdL: 0.1, fwdR: 1.3 + R() * 0.5, hunch: 0.1 + R() * 0.2, tilt: (R() - 0.5) * 1.4 };                 // one arm reaching out
+  return { dropL: 0.82, dropR: 0.82, fwdL: 0, fwdR: 0, hunch: -0.05, nod: -0.2 - R() * 0.3, tilt: (R() - 0.5) * 0.4 };                                              // stiff, face up, mouth open
+}
+export function damnedCrowd(c, list, { id = 'damned', pool = 10, onGround = true, lie = false, dark = 0.6, seed = 1, scale = 1, low = list.length > 2, collect = null } = {}) {
   if (!has(id)) return false;
   const P = Math.min(pool, list.length), groups = Array.from({ length: P }, () => []);
   list.forEach((it, i) => groups[i % P].push(it));
   groups.forEach((L, gi) => {
-    if (!L.length) return; const s = seed * 31 + gi * 7.7 + list.length, V = variant(id, s), R = rng(s);
+    if (!L.length) return; const s = seed * 31 + gi * 7.7 + list.length, R = rng(s), V = variant(id, s, id === 'damned' ? crowdShape(rng(s + 3)) : {});
     const mat = skin(V.mat, { tint: [0.8 + R() * 0.35, 0.75 + R() * 0.25, 0.75 + R() * 0.2], dark: dark * (0.7 + R() * 0.5), wet: 0.3 + R() * 0.5 });
     const im = new THREE.InstancedMesh(low ? lowPoly(V.geo, 0.045 * V.h / 1.8) : V.geo, mat, L.length);
+    const items = [];
     L.forEach(([x, y, z, r, sc0 = 1, tilt = 0], i) => {
       const sc = sc0 * scale;
-      const gy = onGround && c.ground ? c.ground(x, z) : 0; _o.position.set(x, gy + y, z);
+      const G = c.g.player.ground, gy = onGround && G ? G(x, z) : 0; _o.position.set(x, gy + y, z);
       _o.rotation.set(lie ? -Math.PI / 2 + tilt : tilt, r, 0, lie ? 'YXZ' : 'XYZ');
       const fat = 0.85 + Math.random() * 0.3; _o.scale.set(sc * fat, sc * (0.9 + Math.random() * 0.2), sc * fat); _o.updateMatrix(); im.setMatrixAt(i, _o.matrix);
+      items.push({ x, y: gy + y, z, r, tilt, s: _o.scale.clone() });
     });
+    if (collect) collect.push({ im, items });
     im.userData.shared = true; im.frustumCulled = false; im.receiveShadow = true; c.add(im);
     c.onUpdate(() => { mat.userData.u.uT.value = c.timeT; });
   });

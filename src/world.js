@@ -111,14 +111,14 @@ export class Ctx {
   // lie: lay a long tool flat. wall: y is the centre (hung on a wall). col: 'auto' footprint, [w,d], or false.
   prop(name, x, y, z, ry = 0, s = 1, col = 'auto', { lie = false, wall = false } = {}) {
     const o = prop(name, s); o.rotation.set(lie ? -Math.PI / 2 : 0, ry, 0, 'YXZ'); o.position.set(x, 0, z); this.world.add(o);
-    const bb = this.ground(o, y, wall);
+    const bb = this.settle(o, y, wall);
     const h = bb.max.y - bb.min.y;
     if (Array.isArray(col)) { const [w, d] = col; const c = Math.abs(Math.cos(ry)), sn = Math.abs(Math.sin(ry)), hw = (w * c + d * sn) / 2, hd = (w * sn + d * c) / 2; this.e.colliders.add(x - hw, z - hd, x + hw, z + hd, 'low'); }
     else if (col === 'auto' && !wall && !lie && y < 0.05 && h > 0.3) { const m = 0.04; this.e.colliders.add(bb.min.x + m, bb.min.z + m, bb.max.x - m, bb.max.z - m, h > 1.6 ? undefined : 'low'); }
     return o;
   }
   // set an object's lowest point to height y (or its centre, for wall-hung things); returns its world box
-  ground(o, y, centre = false) {
+  settle(o, y, centre = false) {
     o.updateMatrixWorld(true); const bb = new THREE.Box3().setFromObject(o);
     o.position.y += centre ? y - (bb.min.y + bb.max.y) / 2 : y - bb.min.y; o.updateMatrixWorld(true);
     return bb.setFromObject(o);
@@ -170,7 +170,7 @@ export class Ctx {
     return it;
   }
   pickup(obj, x, y, z, id, label, onTake) {
-    obj.position.set(x, 0, z); this.world.add(obj); this.ground(obj, y);
+    obj.position.set(x, 0, z); this.world.add(obj); this.settle(obj, y);
     const it = this.interact(obj, 'take ' + label, () => {
       obj.removeFromParent(); this.removeInteract(it); this.g.player.inventory.add(id);
       this.g.hud.msg(label.toUpperCase(), 2.5); this.g.audio.play('door3', null, { vol: 0.4, rate: 1.6 });
@@ -287,7 +287,8 @@ export class Ctx {
   sfx(name, x, y, z, o) { return this.g.audio.play(name, x === undefined ? null : new THREE.Vector3(x, y, z), o); }
   update(dt) {
     this.timeT += dt; this.dt = dt;
-    for (const u of this.updaters) if (!u.dead) u.fn(dt);
+    // one broken effect must never freeze the level: it is dropped and the rest carry on
+    for (const u of this.updaters) if (!u.dead) { try { u.fn(dt); } catch (err) { u.dead = true; console.error(err); } }
     if (this.updaters.length > 300) this.updaters = this.updaters.filter(u => !u.dead);
     for (let i = this.waiters.length - 1; i >= 0; i--) { const w = this.waiters[i]; if (w.cond()) { this.waiters.splice(i, 1); w.res(); } }
     // hanging bodies sway

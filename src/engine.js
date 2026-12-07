@@ -27,14 +27,48 @@ function makeDust() {
   const p = new THREE.Points(geo, m); p.frustumCulled = false; return p;
 }
 import { mat } from './textures.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+
+// film look for desktop: soft bloom on fire only, then (after tone mapping) a grade that pushes shadows cold and
+// fire warm, a heavy vignette, fine moving grain, and a slight lens split at the edges that grows with dread
+function makePost(r, scene, cam) {
+  const pr = r.getPixelRatio(), rt = new THREE.WebGLRenderTarget(innerWidth * pr, innerHeight * pr, { type: THREE.HalfFloatType, samples: 4 });
+  const composer = new EffectComposer(r, rt); // multisampled, so the post path keeps its antialiasing
+  composer.addPass(new RenderPass(scene, cam));
+  const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.55, 0.6, 0.85); composer.addPass(bloom);
+  composer.addPass(new OutputPass());
+  const grade = new ShaderPass({
+    uniforms: { tDiffuse: { value: null }, uT: { value: 0 }, uDread: { value: 0 } },
+    vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: `uniform sampler2D tDiffuse; uniform float uT, uDread; varying vec2 vUv;
+      float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+      void main(){
+        vec2 d = vUv - 0.5; float r2 = dot(d, d);
+        float ca = (0.0015 + uDread * 0.004) * r2 * 4.0;
+        vec3 c = vec3(texture2D(tDiffuse, vUv + d * ca).r, texture2D(tDiffuse, vUv).g, texture2D(tDiffuse, vUv - d * ca).b);
+        float l = dot(c, vec3(0.299, 0.587, 0.114));
+        c = mix(c, vec3(l), 0.18);                                        // a little drained
+        c *= mix(vec3(0.82, 0.9, 1.0), vec3(1.08, 0.97, 0.88), smoothstep(0.02, 0.35, l)); // cold shadows, warm light
+        c *= 1.0 - smoothstep(0.12, 0.62, r2 * (1.0 + uDread * 0.6)) * 0.85; // vignette, closing in with dread
+        c += (h(vUv * 917.0 + fract(uT * 7.13)) - 0.5) * 0.035;            // grain
+        gl_FragColor = vec4(max(c, 0.0), 1.0); }`,
+  });
+  composer.addPass(grade);
+  return { composer, bloom, grade, setSize: (w, h) => composer.setSize(w, h) };
+}
 
 export class Engine {
   constructor() {
-    const r = this.renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
+    // antialias on: thin limbs, chains and rock edges shimmered without it (the "flicker" and "blocky" look)
+    const r = this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
     r.setPixelRatio(Math.min(devicePixelRatio, 1.5));
     r.setSize(innerWidth, innerHeight);
     r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.35;
-    r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap;
+    r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap;
     r.xr.enabled = true;
     r.xr.setReferenceSpaceType('local-floor');
     if (r.xr.setFoveation) r.xr.setFoveation(1);
@@ -76,15 +110,22 @@ export class Engine {
     this.camera.add(this.fadeMesh);
     this.fade = 0; this.fadeTarget = 0; this.fadeColor = new THREE.Color(0);
 
+    this.post = makePost(r, this.scene, this.camera);
     addEventListener('resize', () => {
       if (r.xr.isPresenting) return;
       this.camera.aspect = innerWidth / innerHeight; this.camera.updateProjectionMatrix();
-      r.setSize(innerWidth, innerHeight);
+      r.setSize(innerWidth, innerHeight); this.post.setSize(innerWidth, innerHeight);
     });
     this.colliders = new Colliders();
     this._v = new THREE.Vector3();
   }
   get xr() { return this.renderer.xr.isPresenting; }
+  // desktop: the film pass (bloom on fire, grain, vignette, a cold-shadow grade). VR: straight to the headset
+  // (post passes do not run per eye, and grain in a headset reads as noise on the lenses).
+  render(t = 0) {
+    if (this.xr || !this.post) return this.renderer.render(this.scene, this.camera);
+    this.post.grade.uniforms.uT.value = t; this.post.grade.uniforms.uDread.value = this.dread || 0; this.post.composer.render();
+  }
   headPos(out = new THREE.Vector3()) { return this.camera.getWorldPosition(out); }
   headDir(out = new THREE.Vector3()) { return this.camera.getWorldDirection(out); }
   headYaw() { const d = this.headDir(this._v); return Math.atan2(-d.x, -d.z); }

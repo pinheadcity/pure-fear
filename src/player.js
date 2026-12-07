@@ -5,7 +5,7 @@ const _v = new THREE.Vector3(), _f = new THREE.Vector3(), _r = new THREE.Vector3
 export class Player {
   constructor(game) {
     this.g = game; const e = this.e = game.engine;
-    this.speed = 1.6; this.battery = 100; this.flashOn = true; this.flashFlicker = 0;
+    this.speed = 2.1; this.stamina = 1; this.battery = 100; this.flashOn = true; this.flashFlicker = 0;
     this.noise = 0; this.moveSpeed = 0; this.stepAcc = 0; this.surface = 'hard';
     this.snapCooldown = 0; this.lastHead = new THREE.Vector3(); this.headVel = new THREE.Vector3();
     this.inventory = new Set(); this.held = null;
@@ -60,7 +60,12 @@ export class Player {
       e.camera.getWorldDirection(_f); _f.y = 0; _f.normalize(); _r.set(-_f.z, 0, _f.x);
       if (s.loco === 'teleport' && e.xr) this._teleport(dt, inp);
       else {
-        let sp = this.speed * (st.run ? 1.7 : 1) * (st.crouch ? 0.5 : 1);
+        // sprint: fast, loud, and it runs out. Out of breath you gasp (and anything listening hears it).
+        const sprint = st.run && !st.crouch && this.stamina > 0 && (Math.abs(st.my) + Math.abs(st.mx)) > 0.2;
+        this.stamina = Math.max(0, Math.min(1, (this.stamina ?? 1) + (sprint ? -dt / 7 : dt / 9)));
+        if (sprint && this.stamina <= 0 && !(this.winded > 0)) { this.winded = 3; this.g.audio.breath(null, 0.5, 4); this.noise = Math.max(this.noise, 0.8); }
+        if (this.winded > 0) this.winded -= dt;
+        let sp = this.speed * (sprint && !(this.winded > 0) ? 2.1 : 1) * (st.crouch ? 0.55 : 1);
         _v.set(0, 0, 0).addScaledVector(_f, st.my).addScaledVector(_r, st.mx);
         const l = _v.length(); if (l > 1) _v.multiplyScalar(1 / l);
         _v.multiplyScalar(sp * dt);
@@ -150,7 +155,7 @@ export class Player {
     // low battery: slow, irregular dimming (never a rapid strobe)
     if (I && this.battery < 15) { this.flashFlicker += dt; I *= 0.55 + 0.45 * Math.abs(Math.sin(this.flashFlicker * 0.9 + Math.sin(this.flashFlicker * 0.37) * 3)); }
     if (this.g.flashDim) I *= this.g.flashDim;
-    I *= 1 - (this.g.dread || 0) * 0.6;
+    I *= 1 - (this.g.dread || 0) * 0.3;
     fl.intensity += (I * 40 - fl.intensity) * Math.min(1, dt * 6);
     // beam haze and dust follow the light
     const bm = e.beam, k = fl.intensity / 40; bm.visible = k > 0.02; bm.position.copy(fl.position); bm.lookAt(e.flashTarget.position); bm.material.uniforms.u.value = k;

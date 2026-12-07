@@ -2,7 +2,8 @@
 import * as THREE from 'three';
 import { Actor, voice } from './cast.js';
 import { SOULS } from './lines.js';
-import { DemonActor, has as hasDemon } from './demons.js';
+import { DemonActor, watchingCrowd, has as hasDemon } from './demons.js';
+import { STORY, hunterDemon, gridNav, corpseHide, lantern } from './depths.js';
 import { legion, nephilim, locusts, crowdReal, realMat, rnd, fbm2, ridged, smooth, hellSky, terrain, rocks, pitWall, plume, fire, particles, lava, crowd, tickFlesh, chain, worms, swarm, wind, fireRoar, buzz, gnash, rumble } from './hell.js';
 import { textCanvas, canvasTex } from './textures.js';
 
@@ -30,7 +31,8 @@ function lament(c, every = 4, far = [8, 25]) {
 }
 function glow(c, i, x, y, z, color = 0xff5a18, intensity = 6, dist = 14, flicker = true) {
   intensity *= 10; const p = c.e.points[i]; p.position.set(x, y, z); p.color.set(color); p.intensity = intensity; p.distance = dist; p.decay = 1.2;
-  if (flicker) c.onUpdate(() => { p.intensity = intensity * (0.85 + 0.15 * Math.sin(c.timeT * 7.3) * Math.sin(c.timeT * 3.1)); });
+  // fire breathes slowly; it does not strobe
+  if (flicker) c.onUpdate(() => { const t = c.timeT; p.intensity = intensity * (0.9 + 0.06 * Math.sin(t * 1.7) + 0.04 * Math.sin(t * 2.9 + 1.3)); });
   return p;
 }
 // a far, soft light that ignores fog (the horizon glow, the light across the gulf)
@@ -83,6 +85,8 @@ function crawler(c, a, { speed = 1.5, onCatch }) {
 const H1 = (x, z) => 4.5 * fbm2(x / 55, z / 55) + 1.6 * fbm2(x / 14 + 9, z / 14) + 0.25 * fbm2(x / 3, z / 3) - 0.8 * smooth(14, 2, Math.abs(x - 5 * Math.sin(z / 30)));
 const dark = {
   title: 'OUTER DARKNESS', sub: 'You do not remember dying. Nobody does.', caught: 'FALLEN',
+  // the unknown: slow to start, mostly sound, things at the edge of the light
+  dread: { intensity: 0.45, rumble: 0.45, figures: ['gadarene', 'damned'], calm: [20, 40] },
   build(c) {
     hellSky(c, { top: '#000000', mid: '#020101', bottom: '#160402', fog: 0x030101, density: 0.04, hemi: 0.9, hemiSky: 0x7a3828, hemiGround: 0x060303 });
     tickFlesh(c);
@@ -98,6 +102,10 @@ const dark = {
     crowd(c, stand.filter(s => !close.includes(s)), 'sad_pose', 0.5, 'shade');
     crowd(c, scatter(90, -40, 40, -130, 40, path).map(([x, z]) => [x, 0.12, z, rnd(0, 6.28), rnd(0.95, 1.05), rnd(-0.1, 0.1)]), 'idle', 0.3, 'shade', { lie: true });
     c.flags.near = stand.filter(([x, , z]) => Math.abs(x - 5 * Math.sin(z / 30)) < 7).map(([x, , z]) => [x, z]);
+    // a ring of the dead close to the path that will turn their faces to you
+    c.flags.watch = watchingCrowd(c, scatter(36, -14, 14, -100, 20, (x, z) => { const d = Math.abs(x - 5 * Math.sin(z / 30)); return d > 3 && d < 12; }).map(([x, z]) => [x, 0, z, Math.atan2(x, z + 150) + rnd(-0.4, 0.4), rnd(0.92, 1.05)]), { dark: 0.45, seed: 5 });
+    // heaps of the dead to hide in, one every few dozen metres along the way
+    for (let k = 0; k < 9; k++) { const z = 30 - k * 17 + rnd(-3, 3), x = 5 * Math.sin(z / 30) + (k % 2 ? 1 : -1) * rnd(3.5, 6); corpseHide(c, 'dark' + k, x, z, rnd(0, 6.28)); }
     // the only light: something burning far off, under its own smoke
     farLight(c, 0, 6, -175, 0xff3808, 90); farLight(c, 0, 2, -175, 0xffa040, 30);
     plume(c, 0, -4, -170, { n: 50, h: 70, w: 12, size: 26, speed: 2, color: 0x2a0804, color2: 0x050101, alpha: 0.55 });
@@ -109,16 +117,28 @@ const dark = {
       // weeping, and teeth grinding, close by in the dark
       let gt = 3; c.onUpdate(dt => { gt -= dt; if (gt > 0) return; gt = rnd(1.5, 4); const h = c.head(), a = rnd(0, 6.28), d = rnd(2, 7); gnash(c, h.x + Math.cos(a) * d, h.y - 0.4, h.z + Math.sin(a) * d, rnd(0.1, 0.22)); });
       murmurs(c, c.flags.near.filter((_, i) => i % 3 === 0), 2.6);
-      const s1 = stalker(c, 'dale', 'corpse'), s2 = stalker(c, 'mama', 'corpse', { far: 24, wait: 2.2 });
-      const giants = nephilim(c, { n: 3 }); c.until(() => c.head().z < 34).then(() => giants.start());
-      c.until(() => c.head().z < 28).then(() => s1.start()); c.until(() => c.head().z < -45).then(() => s2.start());
+      const n = g.save.d.cycle || 0;
+      // a lamp that is dying, and the only thing that lets you see where you are going
+      lantern(c, 0.55 + n * 0.12);
+      // the man from the tombs is out here too. He is nearly blind; he hunts by sound.
+      const nav = gridNav(c, -24, 24, -126, 44, 6, (x, z) => Math.abs(x - 5 * Math.sin(z / 30)) < 22);
+      const hx = 5 * Math.sin(-40 / 30) + 16;
+      const him = hunterDemon(c, 'gadarene', nav, { walk: 1.0, run: 2.9 + n * 0.25, sight: 6, fov: 110, hearing: 22, x: hx, z: -40, voice: ['c_hurt2', 'c_hurt3', 'c_hurt5', 'c_weird3', 'c_troll2'] });
+      him.enabled = false;
+      // the watchers: when he is near, every face in the dark turns to where you are
+      c.onUpdate(() => { const cr = c.flags.watch; if (!cr) return; cr.turnTo(him.enabled && him.state === 'chase' ? c.head() : null); });
+      // keep him close: every so often he is sent toward a noise near you
+      let push = 40; c.onUpdate(dt => { if (!him.enabled || g.hidden) return; push -= dt; if (push > 0 || him.state === 'chase') return; push = rnd(25, 40); const h = c.head(); him.lastHeard.set(h.x + rnd(-9, 9), 0, h.z + rnd(-9, 9)); him.set('investigate'); him.goTo(him.lastHeard.x, him.lastHeard.z); g.audio.growl(V(him.pos.x, 1.4, him.pos.z), 0.25, 1.8); });
       await c.sleep(3);
       await verse(c, 'v_job');
       c.objective('Walk toward the fire.');
-      await c.until(() => c.head().z < -20);
+      await c.until(() => c.head().z < 10);
+      // a scream, far off to the side: something knows you are here
+      c.sfx('c_scream1', hx, 2, -30, { vol: 0.7, ref: 6 }); him.enabled = true;
       await verse(c, 'v_dark');
+      c.objective('He hunts by sound. Walk slowly (crouch), hide among the dead, and save your light.');
       await c.until(() => c.head().z < -118);
-      still(c); g.engine.setFade(1);
+      him.enabled = false; still(c); g.engine.setFade(1);
       await c.sleep(2);
     } },
   ],
@@ -130,6 +150,8 @@ const H2 = (x, z) => { const r = Math.hypot(x - PX, z - PZ), base = 3 * fbm2(x /
   return base * smooth(PR + 1, PR + 9, r) + -1.5 * (1 - smooth(PR + 1, PR + 9, r)); };
 const pit = {
   title: 'THE BOTTOMLESS PIT', sub: 'And the sun and the air were darkened by reason of the smoke of the pit.', caught: 'THE PIT HAS NO BOTTOM',
+  // heights and the swarm: the deepest rumble, the Watchers at the edge of sight
+  dread: { intensity: 0.55, rumble: 0.9, figures: ['watcher', 'damned'], calm: [16, 35] },
   build(c) {
     hellSky(c, { top: '#020100', mid: '#120604', bottom: '#2a0c06', fog: 0x0a0402, density: 0.03, hemi: 0.85, hemiSky: 0xa04a28, hemiGround: 0x0a0404 });
     tickFlesh(c);
@@ -207,6 +229,8 @@ const H3 = (x, z) => {
 };
 const gehenna = {
   title: 'GEHENNA', sub: 'The valley where the fires were never put out.', caught: 'FALLEN',
+  // being hunted: more of it, closer
+  dread: { intensity: 0.7, rumble: 0.65, figures: ['gadarene', 'damned', 'damned'], calm: [14, 30] },
   build(c) {
     hellSky(c, { top: '#070201', mid: '#2a0804', bottom: '#5a1606', fog: 0x1a0604, density: 0.028, hemi: 0.5, hemiSky: 0xff6a30, hemiGround: 0x140404 });
     tickFlesh(c);
@@ -280,6 +304,8 @@ const LY = -1.6;
 const H4 = (x, z) => 7 * smooth(-40, 45, z) - 3.2 + 1.4 * fbm2(x / 10, z / 10) + 0.3 * fbm2(x / 2.5, z / 2.5) + 1.5 * ridged(x / 20, z / 20) * smooth(-10, 30, Math.abs(x));
 const lake = {
   title: 'THE LAKE OF FIRE', sub: 'Burning with brimstone. This is the second death.', caught: 'FALLEN',
+  // the end: everything, often
+  dread: { intensity: 0.85, rumble: 0.8, figures: ['damned', 'watcher', 'gadarene'], calm: [12, 26] },
   build(c) {
     hellSky(c, { top: '#000000', mid: '#1a0603', bottom: '#8a3208', fog: 0x2a1406, density: 0.022, hemi: 0.55, hemiSky: 0xffa040, hemiGround: 0x1a0a02 });
     tickFlesh(c);
@@ -331,7 +357,8 @@ const lake = {
   ],
 };
 
-export const NIGHTS = [dark, pit, gehenna, lake];
+// the story order: death, judgment, then down through the depths
+export const NIGHTS = [STORY.prologue, STORY.judgment, dark, STORY.sheol, pit, STORY.tombs, gehenna, lake];
 export const ENDINGS = {
   forever: () => ({ title: 'PURE FEAR', text: 'Day and night, for ever and ever.\n\nScripture: King James Version.\nVoices: ElevenLabs. Characters: Sketchfab artists. Textures: Poly Haven. (See CREDITS.md.)' }),
 };

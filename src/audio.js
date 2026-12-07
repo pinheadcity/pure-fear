@@ -15,7 +15,10 @@ export class Audio {
     // sub-audible pressure: a slow 19 Hz throb that swells with dread
     this.sub = ctx.createOscillator(); this.sub.frequency.value = 19; this.subG = ctx.createGain(); this.subG.gain.value = 0;
     this.sub.connect(this.subG); this.subG.connect(this.comp); this.sub.start();
-    // reverb send
+    // near-infrasound bed (as low as headphones really reproduce): two tones 2.5 Hz apart beat against each other,
+    // under a low growl of filtered noise. Felt more than heard; silent in safe places so the body learns the difference.
+    this.rumG = ctx.createGain(); this.rumG.gain.value = 0; this.rumG.connect(this.comp);
+    for (const f of [33, 35.5]) { const o = ctx.createOscillator(); o.frequency.value = f; const g = ctx.createGain(); g.gain.value = 0.5; o.connect(g); g.connect(this.rumG); o.start(); }    // reverb send
     this.verb = ctx.createConvolver(); this.verb.buffer = this._impulse(2.8, 2.2);
     this.verbIn = ctx.createGain(); this.verbIn.gain.value = 0.35;
     this.verbIn.connect(this.verb); this.verb.connect(this.master);
@@ -24,6 +27,8 @@ export class Audio {
     const len = ctx.sampleRate * 2, b = ctx.createBuffer(1, len, ctx.sampleRate), d = b.getChannelData(0);
     for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
     this.noiseBuf = b;
+    { const n = ctx.createBufferSource(); n.buffer = b; n.loop = true; const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 70; f.Q.value = 2;
+      const g = ctx.createGain(); g.gain.value = 1.4; n.connect(f); f.connect(g); g.connect(this.rumG); n.start(); }
     this.droneNodes = null;
   }
   _impulse(sec, decay) {
@@ -250,7 +255,8 @@ export class Audio {
     setTimeout(() => { try { this.micSrc.disconnect(d); } catch (e) { } }, (delay + dur + 1) * 1000);
   }
   // recorded CC0 sample, optionally spatialized. name may be an array (random pick).
-  play(name, pos, { vol = 1, rate = 1, loop = false, offset = 0, dur, ref = 1.2, jitter = 0.08, dry = false } = {}) {
+  // rough: wobble the loudness this many times a second (30-150 Hz), which the amygdala hears as a scream (Arnal 2015)
+  play(name, pos, { vol = 1, rate = 1, loop = false, offset = 0, dur, ref = 1.2, jitter = 0.08, dry = false, rough = 0 } = {}) {
     if (!this.ctx || !this.sampleFn) return null;
     if (Array.isArray(name)) name = name[(Math.random() * name.length) | 0];
     const buf = this.sampleFn(name); if (!buf) return null;
@@ -259,9 +265,78 @@ export class Audio {
     const c = this.ctx, s = c.createBufferSource(), g = c.createGain();
     if (!loop) { this.live++; s.onended = () => { this.live--; try { g.disconnect(); } catch (e) { } }; }
     s.buffer = buf; s.loop = loop; s.playbackRate.value = rate * (1 + (Math.random() - 0.5) * jitter);
-    g.gain.value = vol; s.connect(g); g.connect(pos ? this._dest(pos, ref) : (dry ? this.master : this.dry));
+    g.gain.value = vol; s.connect(g);
+    // every demon voice and scream is made rough; ordinary voices (vo_) and the world stay clean, so roughness means danger
+    if (rough === 0 && /^(d_|c_scream|scream|c_troll|c_howl|c_barking|c_weird)/.test(name)) rough = 45 + Math.random() * 70;
+    let out = g; if (rough) out = this._rough(g, rough, loop ? 600 : (buf.duration / (rate || 1)) + 0.5, 0.7);
+    out.connect(pos ? this._dest(pos, ref) : (dry ? this.master : this.dry));
     s.start(this.t, offset, dur); const h = { src: s, gain: g, stop: (f = 0.3) => { g.gain.setTargetAtTime(0, this.t, f / 3); try { s.stop(this.t + f); } catch (e) { } } };
     return h;
+  }
+  // amplitude roughness: node -> gain whose level swings at hz. Returns the output node.
+  _rough(node, hz = 70, life = 10, depth = 0.85) {
+    const c = this.ctx, am = c.createGain(), o = c.createOscillator(), d = c.createGain();
+    am.gain.value = 1 - depth / 2; o.frequency.value = hz * (0.9 + Math.random() * 0.2); d.gain.value = depth / 2;
+    o.connect(d); d.connect(am.gain); node.connect(am); o.start(); o.stop(this.t + life); return am;
+  }
+  // the heart monitor beside the bed
+  monitorBeep() { if (!this.ctx) return; const c = this.ctx, at = this.t, o = c.createOscillator(), g = c.createGain(); o.type = 'sine'; o.frequency.value = 960; o.connect(g); g.connect(this.master); g.gain.setValueAtTime(0.0001, at); g.gain.linearRampToValueAtTime(0.07, at + 0.01); g.gain.setValueAtTime(0.07, at + 0.11); g.gain.linearRampToValueAtTime(0.0001, at + 0.14); o.start(at); o.stop(at + 0.2); }
+  flatline(on) {
+    if (this._flat) { try { this._flat.o.stop(this.t + 0.05); } catch (e) { } this._flat = null; }
+    if (!on || !this.ctx) return; const c = this.ctx, o = c.createOscillator(), g = c.createGain(); o.type = 'sine'; o.frequency.value = 960; o.connect(g); g.connect(this.master); g.gain.setValueAtTime(0.0001, this.t); g.gain.linearRampToValueAtTime(0.06, this.t + 0.02); o.start(); this._flat = { o, g };
+  }
+  setRumble(v) { if (this.rumG) this.rumG.gain.setTargetAtTime(Math.max(0, Math.min(1, v)) * 0.9, this.t, 1.5); }
+  // a point beside your head: side -1 left, 1 right; back > 0 behind you. Follows where you are when it starts.
+  earPos(side = 1, back = 0.15, up = 0, dist = 0.25) {
+    const L = this.listenerPos || [0, 1.6, 0], F = this.listenerFwd || [0, 0, -1];
+    const fl = Math.hypot(F[0], F[2]) || 1, fx = F[0] / fl, fz = F[2] / fl, rx = -fz, rz = fx; // right = forward x up
+    return { x: L[0] + (rx * side - fx * back) * dist / Math.hypot(1, back), y: L[1] + up, z: L[2] + (rz * side - fz * back) * dist / Math.hypot(1, back) };
+  }
+  // something at your ear: 'whisper' | 'breath' | 'inhale' | 'click' | 'wet' | 'growl'
+  ear(kind = 'whisper', side = Math.random() < 0.5 ? -1 : 1, vol = 0.3) {
+    if (!this.ctx) return; const p = this.earPos(side, 0.3 + Math.random() * 0.6, Math.random() * 0.08 - 0.02);
+    if (kind === 'whisper') this.whisper(p, 1.2 + Math.random() * 1.6, vol);
+    else if (kind === 'breath') this.breath(p, vol, 1 + (Math.random() * 2 | 0));
+    else if (kind === 'inhale') this.inhale(p, vol);
+    else if (kind === 'click') this.clicks(p, 3 + (Math.random() * 4 | 0), vol * 0.8);
+    else if (kind === 'wet') this.play(['wet1', 'wet3', 'squish2', 'squish5'], p, { vol: vol * 0.7, ref: 0.4, rate: 0.8 + Math.random() * 0.3 });
+    else if (kind === 'growl') this.growl(p, vol, 1.4);
+  }
+  // one long, slow intake of breath, very close
+  inhale(pos, vol = 0.3) {
+    if (!this.ctx) return; const c = this.ctx, at = this.t, dest = this._dest(pos, 0.4);
+    const s = this._noise(2.4, at), f = c.createBiquadFilter(), g = c.createGain(); f.type = 'bandpass'; f.Q.value = 2;
+    f.frequency.setValueAtTime(600, at); f.frequency.linearRampToValueAtTime(1500, at + 1.8);
+    s.connect(f); f.connect(g); g.connect(dest);
+    g.gain.setValueAtTime(0.0001, at); g.gain.linearRampToValueAtTime(vol, at + 1.6); g.gain.linearRampToValueAtTime(0.0001, at + 2.1);
+  }
+  // a low voice with no words: a throat through two formants, made rough. Not a sample, so never the same twice.
+  growl(pos, vol = 0.35, dur = 1.6) {
+    if (!this.ctx) return; const c = this.ctx, at = this.t, dest = this._dest(pos, 0.8);
+    const o = c.createOscillator(), o2 = c.createOscillator(), f1 = c.createBiquadFilter(), f2 = c.createBiquadFilter(), g = c.createGain();
+    const base = 55 + Math.random() * 35; o.type = 'sawtooth'; o2.type = 'sawtooth';
+    o.frequency.setValueAtTime(base, at); o.frequency.linearRampToValueAtTime(base * (0.75 + Math.random() * 0.2), at + dur);
+    o2.frequency.setValueAtTime(base * 1.51, at); o2.frequency.linearRampToValueAtTime(base * 1.13, at + dur); // a second, wrong voice under it
+    f1.type = 'bandpass'; f1.frequency.setValueAtTime(380 + Math.random() * 200, at); f1.frequency.linearRampToValueAtTime(260, at + dur); f1.Q.value = 5;
+    f2.type = 'bandpass'; f2.frequency.value = 900 + Math.random() * 400; f2.Q.value = 7;
+    const n = this._noise(dur + 0.3, at), nf = c.createBiquadFilter(); nf.type = 'bandpass'; nf.frequency.value = 500; nf.Q.value = 1; n.connect(nf); nf.connect(f1);
+    o.connect(f1); o2.connect(f1); o.connect(f2); f1.connect(g); f2.connect(g);
+    this._rough(g, 40 + Math.random() * 60, dur + 1).connect(dest);
+    g.gain.setValueAtTime(0.0001, at); g.gain.linearRampToValueAtTime(vol, at + 0.25); g.gain.setValueAtTime(vol, at + dur - 0.4); g.gain.linearRampToValueAtTime(0.0001, at + dur);
+    o.start(at); o2.start(at); o.stop(at + dur + 0.1); o2.stop(at + dur + 0.1);
+  }
+  // many whispering at once, all around and close: "for we are many"
+  chorus(n = 6, vol = 0.18, dur = 4) {
+    if (!this.ctx) return;
+    for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2 + Math.random() * 0.5, d = 0.6 + Math.random() * 1.6, L = this.listenerPos || [0, 1.6, 0];
+      const p = { x: L[0] + Math.cos(a) * d, y: L[1] - 0.3 + Math.random() * 0.6, z: L[2] + Math.sin(a) * d };
+      setTimeout(() => this.whisper(p, dur * (0.6 + Math.random() * 0.4), vol * (0.6 + Math.random() * 0.6)), Math.random() * 900); }
+  }
+  // footsteps coming up behind you, then stopping
+  approach(steps = 6, from = 9, vol = 0.6) {
+    if (!this.ctx) return; const L = this.listenerPos || [0, 1.6, 0], F = this.listenerFwd || [0, 0, -1], fl = Math.hypot(F[0], F[2]) || 1, side = (Math.random() - 0.5) * 0.6;
+    for (let i = 0; i < steps; i++) { const d = from * (1 - i / steps) + 1.2, x = L[0] - F[0] / fl * d + side * d * 0.3, z = L[2] - F[2] / fl * d;
+      this.step('hard', { x, y: L[1] - 1.55, z }, vol * (0.5 + i / steps * 0.7), i * (0.62 - i * 0.02)); }
   }
   ambience(name, vol = 0.5) { if (this.ambH) this.ambH.stop(2); this.ambH = name ? this.play(name, null, { vol, loop: true, jitter: 0, dry: true }) : null; }
   // daylight: birds outside the window

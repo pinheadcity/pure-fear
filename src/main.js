@@ -9,6 +9,8 @@ import { Save } from './save.js';
 import { Ctx } from './world.js';
 import { NIGHTS, ENDINGS } from './nights.js';
 import { Dialogue } from './dialogue.js';
+import { Director } from './director.js';
+import { voice } from './cast.js';
 import { loadModels, loadSounds, sound, prop, surf } from './assets.js';
 import { textCanvas, canvasTex } from './textures.js';
 
@@ -56,8 +58,8 @@ class Game {
     for (const h of [...this.hunters, ...this.watchers]) for (const e of h.ch?.extras || []) e.mesh.removeFromParent();
     this.engine.clearWorld(); this.hunters = []; this.watchers = []; this.timers.length = 0;
     this.player.floorCheck = null; this.player.ground = null; this.player.holdY = false; this.player.enabled = true; this.flashAllowed = false; this.flashDim = 1; this.player.inventory.clear();
-    this.onSpotted = null; this.dialogue.stop(); this.audio.birds(false); this.player.speed = 1.6; this.hud.subtitle = ''; this.hud.subT = 0;
-    this.panel.hide(); this.modal = null; this.reader.hide(); this.exitHide(true); this.dread = 0; this.audio.setDread(0); this.audio.heartRate = 0; this.audio.ambience(null);
+    this.onSpotted = null; this.dialogue.stop(); this.audio.birds(false); this.player.speed = 2.1; this.player.stamina = 1; this.hud.subtitle = ''; this.hud.subT = 0;
+    this.panel.hide(); this.modal = null; this.reader.hide(); this.exitHide(true); this.dread = 0; this.directorDread = 0; this.audio.setDread(0); this.audio.setRumble?.(0); this.audio.heartRate = 0; this.audio.ambience(null);
     this.engine.fadeMesh.material.color.set(0); this.hudPrompt = null;
   }
   // ---------- menus ----------
@@ -118,8 +120,11 @@ class Game {
     const ctx = this.ctx = new Ctx(this, def);
     this.player.battery = 100; this.player.flashOn = false; this.trail = [];
     def.build(ctx); ctx.flush();
+    // the dread director runs under every level; each place sets how hard it pushes (NIGHTS[i].dread)
+    const cyc = this.save.d.cycle || 0, dd = def.dread || {}; // every time round it pushes harder
+    if (!dd.off) ctx.director = new Director(ctx, { ...dd, intensity: Math.min(1, (dd.intensity ?? 0.5) * (1 + cyc * 0.3) + (cyc && !dd.intensity ? 0.25 : 0)) });
     if (!this.engine.xr) this.input.lock();
-    this.hud.msg(stage === 0 ? `${['I', 'II', 'III', 'IV', 'V', 'VI'][i]}.  ${def.title}` : `${def.title}. AGAIN.`, 4);
+    this.hud.msg(stage === 0 ? `${['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'][i]}.  ${def.title}` : `${def.title}. AGAIN.`, 4);
     if (stage === 0 && def.sub) this.after(2, () => this.hud.sub(def.sub, 6));
     this.after(0.6, () => this.engine.setFade(0));
     ctx.runStages(stage).catch(err => console.error(err));
@@ -132,9 +137,10 @@ class Game {
     this.after(2.5, () => {
       this.state = 'menu';
       if (i >= NIGHTS.length - 1) {
-        this.save.d.inProgress = false; this.save.write();
-        const st = this.save.d.story || {}, E = (ENDINGS[this.ctx?.flags?.ending] || Object.values(ENDINGS)[0])(st, this.save.d.restores);
-        return this.panel.show({ title: E.title, body: E.text, items: [{ label: 'MENU', fn: () => { this.engine.setFade(0); this.toMenu(); } }], top: 760 }, true);
+        // there is no end. You wake in the hospital bed again, and it is a little worse every time.
+        this.save.d.cycle = (this.save.d.cycle || 0) + 1; this.save.write();
+        this.state = 'play'; this.hud.msg('AGAIN', 4, 'warn'); voice(this, 'v_again', null, 1.0);
+        return this.after(6, () => this.loadNight(0, 0));
       }
       // no menu between chapters: straight down into the next one
       this.loadNight(i + 1, 0);
@@ -196,7 +202,7 @@ class Game {
         // dread: how close he is, and whether he is hunting you
         let near = 99, hunting = false; const hp = e.headPos(_v);
         for (const h of this.hunters) { const d = Math.hypot(h.pos.x - hp.x, h.pos.z - hp.z); near = Math.min(near, d); if (h.state === 'chase') hunting = true; }
-        const target = Math.max(0, Math.min(1, 1 - (near - 1.5) / 10)) * (hunting ? 1 : 0.7);
+        const target = Math.max(this.directorDread || 0, Math.max(0, Math.min(1, 1 - (near - 1.5) / 10)) * (hunting ? 1 : 0.7));
         this.dread += (target - this.dread) * Math.min(1, dt * 1.2); this.audio.setDread(this.dread * 0.85);
         this.audio.heartRate = hunting ? 1 : this.dread > 0.4 ? this.dread : 0;
         // footprints for the next copy
@@ -211,7 +217,7 @@ class Game {
     this.hud.update(dt);
     this.audio.updateListener(e.camera); this.audio.tick(dt);
     e.updateFade(dt);
-    e.renderer.render(e.scene, e.camera);
+    e.dread = this.dread; e.render(this.clock.elapsedTime);
   }
   interactions(inp) {
     const ctx = this.ctx; if (!ctx || this.dying) return;
