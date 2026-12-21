@@ -93,6 +93,12 @@ def main() -> int:
             fail(f"Prologue stage marker is missing: {stage}")
     if 'SayText("x_ps116", "PSALM 116:3"' not in prologue:
         fail("The prologue scripture reading is missing.")
+    if "BuildSinEmblem" not in prologue or "ChildPart" not in prologue:
+        fail("The seven-sin emblems or creature local-space rig are missing.")
+    if "reducedMotion" not in pf:
+        fail("The persistent reduced-motion comfort option is missing.")
+    if "Required shader not found" not in setup:
+        fail("Missing required shaders can still be silently skipped.")
     if "Failures.Count > 0" not in setup or "setup incomplete" not in setup.lower():
         fail("Unity setup still lacks explicit failure reporting.")
     if "Verify Project" not in setup:
