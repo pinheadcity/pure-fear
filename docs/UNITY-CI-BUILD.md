@@ -8,7 +8,7 @@ PURE FEAR now includes an optional GitHub Actions workflow that builds the Unity
 - Build method: `PureFear.EditorTools.PureFearSetup.BuildForCI`
 - Output artifact: `build/Android/PureFear.apk`
 
-The workflow is **manual only**. It does not run on every push and skips the build step when the required secrets are absent. No AI API calls or paid AI services are involved.
+The workflow is **manual only**. It does not run on every push and skips the build step when the required secrets are absent. Merge the draft implementation PR into the default branch before GitHub will offer the workflow for manual dispatch. No AI API calls or paid AI services are involved.
 
 ## One-time license setup
 
