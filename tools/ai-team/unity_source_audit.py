@@ -78,6 +78,7 @@ def main() -> int:
     if not setup.is_file():
         fail("PureFearSetup.cs is missing.")
     balanced(setup)
+    setup_source = setup.read_text(encoding="utf-8")
 
     pf = (RUNTIME / "PF.cs").read_text(encoding="utf-8")
     descent = (RUNTIME / "Descent.cs").read_text(encoding="utf-8")
@@ -97,9 +98,9 @@ def main() -> int:
         fail("The seven-sin emblems or creature local-space rig are missing.")
     if "reducedMotion" not in pf:
         fail("The persistent reduced-motion comfort option is missing.")
-    if "Required shader not found" not in setup:
+    if "Required shader not found" not in setup_source:
         fail("Missing required shaders can still be silently skipped.")
-    if "Failures.Count > 0" not in setup or "setup incomplete" not in setup.lower():
+    if "Failures.Count > 0" not in setup_source or "setup incomplete" not in setup_source.lower():
         fail("Unity setup still lacks explicit failure reporting.")
     if "Verify Project" not in setup:
         fail("Unity project preflight menu is missing.")
