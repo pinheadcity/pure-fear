@@ -202,8 +202,8 @@ namespace PureFear {
         monster.rotation = Quaternion.Euler(28, 180, 0);
         Sfx.Play("c_scream1", g.rig.head.position, 0.5f, 0.72f, 2, scene, true);
         yield return new WaitForSeconds(0.65f);
-        monster.position = new Vector3(0, monster.position.y + 0.2f, 0.45f);
-        monster.rotation = Quaternion.Euler(62, 180, 0);
+        monster.position = new Vector3(0, monster.position.y + 0.2f, 0.8f);
+        monster.rotation = Quaternion.Euler(25, 180, 0);
         Sfx.Play("c_eat1", g.rig.head.position, 0.9f, 0.72f, 2, scene, true);
         yield return new WaitForSeconds(0.8f);
         Sfx.Play("c_eat3", g.rig.head.position, 0.9f, 0.85f, 2, scene, true);
