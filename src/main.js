@@ -8,6 +8,11 @@ import { HUD, Panel, Reader, Vignette } from './ui.js';
 import { Save } from './save.js';
 import { Ctx } from './world.js';
 import { NIGHTS, ENDINGS } from './nights.js';
+import { makeDepth } from './descent.js';
+// a level by index: the story chapters first, then the depths of the descent, for ever
+const DEPTH0 = NIGHTS.length;
+let _depthDef = null;
+export function nightDef(i) { if (i < DEPTH0) return NIGHTS[i]; const n = i - DEPTH0 + 1; if (!_depthDef || _depthDef.depth !== n) _depthDef = makeDepth(n); return _depthDef; }
 import { Dialogue } from './dialogue.js';
 import { Director } from './director.js';
 import { voice } from './cast.js';
@@ -58,7 +63,7 @@ class Game {
     for (const h of [...this.hunters, ...this.watchers]) for (const e of h.ch?.extras || []) e.mesh.removeFromParent();
     this.engine.clearWorld(); this.hunters = []; this.watchers = []; this.timers.length = 0;
     this.player.floorCheck = null; this.player.ground = null; this.player.holdY = false; this.player.enabled = true; this.flashAllowed = false; this.flashDim = 1; this.player.inventory.clear();
-    this.onSpotted = null; this.dialogue.stop(); this.audio.birds(false); this.player.speed = 2.1; this.player.stamina = 1; this.hud.setDepth(1.1); this.hud.subtitle = ''; this.hud.subT = 0;
+    this.onSpotted = null; this.dying = false; this.objectiveText = ''; this.hud.objective = ''; this.dialogue.stop(); this.audio.birds(false); this.player.speed = 2.1; this.player.stamina = 1; this.hud.setDepth(1.1); this.hud.subtitle = ''; this.hud.subT = 0;
     this.panel.hide(); this.modal = null; this.reader.hide(); this.exitHide(true); this.dread = 0; this.directorDread = 0; this.audio.setDread(0); this.audio.setRumble?.(0); this.audio.heartRate = 0; this.audio.ambience(null);
     this.engine.fadeMesh.material.color.set(0); this.hudPrompt = null;
   }
@@ -77,12 +82,20 @@ class Game {
   mainMenu() {
     const s = this.save.d, xr = this.engine.xr, unlockAll = /[?&]unlock=/.test(location.search);
     const items = [];
-    if (s.inProgress && NIGHTS[s.chapter]) items.push({ label: `CONTINUE  (${NIGHTS[s.chapter].title})`, fn: () => this.loadNight(s.chapter, s.stage) });
+    if (s.inProgress && nightDef(s.chapter)) items.push({ label: `CONTINUE  (${nightDef(s.chapter).title.replace(/\s+/g, ' ')})`, fn: () => this.loadNight(s.chapter, s.stage) });
     items.push({ label: 'BEGIN', fn: () => { this.save.d.story = {}; this.save.write(); this.loadNight(0, 0); } });
     items.push({ label: 'CHAPTERS', fn: () => this.panel.show({ title: 'CHAPTERS', items: [...NIGHTS.map((n, i) => ({ label: `${i + 1}. ${n.title}`, disabled: !(unlockAll || i < s.unlocked), fn: () => this.loadNight(i, 0) })), { label: 'BACK', fn: () => this.mainMenu() }], top: 140 }, false) });
+    // the descent: every depth you have reached, to go back down to
+    const deep = Math.max(s.deepBest || 0, unlockAll ? 12 : 0);
+    if (deep > 0) items.push({ label: `THE DESCENT  (deepest: ${deep})`, fn: () => this.depthMenu(deep) });
     items.push({ label: 'OPTIONS', fn: () => this.optionsMenu(() => this.mainMenu()) });
     if (xr) items.push({ label: 'EXIT VR', fn: () => this.engine.renderer.xr.getSession()?.end() });
     this.panel.show({ title: 'PURE FEAR', body: `OUTER DARKNESS · THE PIT · GEHENNA · THE LAKE OF FIRE\nTimes taken: ${s.restores}\nPoint and pull the trigger. Hold both grips 2s to pause.`, items, top: 260, footer: 'adults only. headphones. turn the lights off.' });
+  }
+  depthMenu(deep) {
+    const list = []; for (let n = deep; n >= 1 && list.length < 8; n--) list.push(n);
+    if (!list.includes(1)) list.push(1);
+    this.panel.show({ title: 'THE DESCENT', body: 'Go back down to any depth you have reached.', top: 140, items: [...list.map(n => ({ label: nightDef(DEPTH0 + n - 1).title.replace(/\s+/g, ' '), fn: () => this.loadNight(DEPTH0 + n - 1, 0) })), { label: 'BACK', fn: () => this.mainMenu() }] }, false);
   }
   optionsMenu(back) {
     const S = this.settings, w = () => this.save.write();
@@ -109,12 +122,12 @@ class Game {
   pauseMenu() {
     const items = [{ label: 'RESUME', fn: () => this.resume() }, { label: 'RESTART CHECKPOINT', fn: () => { this.resume(); this.loadNight(this.nightIndex, this.ctx?.stage || 0); } }, { label: 'OPTIONS', fn: () => this.optionsMenu(() => this.pauseMenu()) }, { label: 'QUIT TO MENU', fn: () => { this.audio.ctx?.resume(); this.toMenu(); } }];
     if (this.engine.xr) items.push({ label: 'EXIT VR', fn: () => this.engine.renderer.xr.getSession()?.end() });
-    this.panel.show({ title: 'PAUSED', body: `${NIGHTS[this.nightIndex].title}\n${this.objectiveText || ''}`, items, top: 260 });
+    this.panel.show({ title: 'PAUSED', body: `${nightDef(this.nightIndex).title}\n${this.objectiveText || ''}`, items, top: 260 });
   }
   resume() { this.panel.hide(); this.state = 'play'; this.audio.ctx?.resume(); if (!this.engine.xr) this.input.lock(); }
   // ---------- nights ----------
   loadNight(i, stage = 0) {
-    const def = NIGHTS[i]; this.clear(); this.state = 'play'; this.nightIndex = i;
+    const def = nightDef(i); this.clear(); this.state = 'play'; this.nightIndex = i;
     this.engine.setFade(1); this.engine.fade = 1;
     this.engine.setAtmosphere(def.atmosphere || {});
     const ctx = this.ctx = new Ctx(this, def);
@@ -124,7 +137,8 @@ class Game {
     const cyc = this.save.d.cycle || 0, dd = def.dread || {}; // every time round it pushes harder
     if (!dd.off) ctx.director = new Director(ctx, { ...dd, intensity: Math.min(1, (dd.intensity ?? 0.5) * (1 + cyc * 0.3) + (cyc && !dd.intensity ? 0.25 : 0)) });
     if (!this.engine.xr) this.input.lock();
-    this.hud.msg(stage === 0 ? `${['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'][i]}.  ${def.title}` : `${def.title}. AGAIN.`, 4);
+    if (def.depth) { this.save.d.deepBest = Math.max(this.save.d.deepBest || 0, def.depth); this.save.write(); }
+    this.hud.msg(stage === 0 ? (def.depth ? def.title : `${['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'][i]}.  ${def.title}`) : `${def.title}. AGAIN.`, 4);
     if (stage === 0 && def.sub) this.after(2, () => this.hud.sub(def.sub, 6));
     this.after(0.6, () => this.engine.setFade(0));
     ctx.runStages(stage).catch(err => console.error(err));
@@ -136,11 +150,10 @@ class Game {
     this.engine.setFade(1, 0); this.player.enabled = false;
     this.after(2.5, () => {
       this.state = 'menu';
-      if (i >= NIGHTS.length - 1) {
-        // there is no end. You wake in the hospital bed again, and it is a little worse every time.
-        this.save.d.cycle = (this.save.d.cycle || 0) + 1; this.save.write();
-        this.state = 'play'; this.hud.msg('AGAIN', 4, 'warn'); voice(this, 'v_again', null, 1.0);
-        return this.after(6, () => this.loadNight(0, 0));
+      if (i === DEPTH0 - 1) {
+        // the Lake of Fire is not the end. It goes on down, for ever.
+        this.state = 'play'; this.hud.msg('IT DOES NOT END', 4, 'warn'); voice(this, 'v_again', null, 1.0);
+        return this.after(6, () => this.loadNight(i + 1, 0));
       }
       // no menu between chapters: straight down into the next one
       this.loadNight(i + 1, 0);
@@ -181,7 +194,7 @@ class Game {
     this.audio.play('sting2', null, { vol: 0.55 });
     this.after(0.7, () => { this.audio.play(['thud1', 'thud4'], null, { vol: 0.85 }); this.engine.setFade(0.85, 0x2a0000); this.engine.fade = 0.85; });
     this.after(1.2, () => { this.audio.play('rip1', null, { vol: 0.6, offset: 2 + Math.random() * 10, dur: 2.5 }); this.audio.play(['wet1', 'wet6', 'meat4'], null, { vol: 0.7 }); });
-    this.after(2.2, () => { this.engine.setFade(1, 0x000000); this.hud.msg(NIGHTS[this.nightIndex]?.caught || 'TAKEN', 3.5, 'warn'); });
+    this.after(2.2, () => { this.engine.setFade(1, 0x000000); this.hud.msg(nightDef(this.nightIndex)?.caught || 'TAKEN', 3.5, 'warn'); });
     this.after(5, () => { this.dying = false; this.loadNight(this.nightIndex, this.ctx?.stage || 0); });
   }
   // ---------- frame ----------
@@ -190,7 +203,7 @@ class Game {
     inp.update(dt);
     if (inp.pressed('aux') && !this.panel.open) this.dialogue.skip = true;
     if (inp.pressed('pause')) { if (this.state === 'play') this.pause(); else if (this.state === 'pause') this.resume(); }
-    if (this.state !== 'pause') for (let i = this.timers.length - 1; i >= 0; i--) { const t = this.timers[i]; t.t -= dt; if (t.t <= 0) { this.timers.splice(i, 1); t.fn(); } }
+    if (this.state !== 'pause') for (let i = this.timers.length - 1; i >= 0; i--) { const t = this.timers[i]; if (!t) continue; t.t -= dt; if (t.t <= 0) { this.timers.splice(i, 1); t.fn(); } }
     if (this.state === 'menu' && this.panel.open && this.engine.xr) this.panel.follow();
     if (this.state === 'play' || this.state === 'menu') {
       this.player.update(dt, inp);
