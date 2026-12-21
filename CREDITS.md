@@ -46,3 +46,14 @@ three.js (MIT) via CDN import map.
 
 ## Hands
 - VR hands: "generic-hand" models from WebXR Input Profiles (https://github.com/immersive-web/webxr-input-profiles), MIT License, Copyright (c) 2019 Amazon. Re-skinned and posed in code.
+
+## Bodies (Sketchfab, Creative Commons Attribution; decimated and textures re-encoded for the Quest)
+- **flayed**: "The Flayed Mimic" by Godzilla1954greg (Godzilla1954greg), CC Attribution, https://sketchfab.com/3d-models/the-flayed-mimic-da6dc8b0b1ea491a835363f6397b77c2
+- **zombie**: "Zombie Walk Test" by OSCAR CREATIVO (oscar_creativo), CC Attribution, https://sketchfab.com/3d-models/zombie-walk-test-165fd9342c364216bfdd8c2f1102223c
+- **mottled**: "zombie" by Gowo.Stoyanov (Gowo.Stoyanov), CC Attribution, https://sketchfab.com/3d-models/zombie-5255e8c1c264450c94ff28676200bcbb
+- **crawler**: "Animated Injured Zombie Crawling Loop" by LasquetiSpice (LasquetiSpice), CC Attribution, https://sketchfab.com/3d-models/animated-injured-zombie-crawling-loop-92e32f2303fa4a339590c243fd6c505a
+- **demon**: "HellDemon Reborn" by ArtistForge16 (danielcr677), CC Attribution, https://sketchfab.com/3d-models/helldemon-reborn-43e163c12f304a35b1f85476ca2549f6
+- **runner**: "A fearsome creature runs" by DiploDog (filt7013), CC Attribution, https://sketchfab.com/3d-models/a-fearsome-creature-runs-9ab7b0772e174cb788731554463ec76a
+- **nurse**: "Horror Mutant Bloody Nurse Gore (RIGGED)" by KrimzonHaze (Krimzonhaze), CC Attribution, https://sketchfab.com/3d-models/horror-mutant-bloody-nurse-gore-rigged-2bc6e1cac98e458a824691009ef2433c
+- **spike**: "Bloodspike Horror Creature" by Purple.Point (Purple.Point), CC Attribution, https://sketchfab.com/3d-models/bloodspike-horror-creature-efdc13de41904163aed0319b74c3d305
+- **pask**: "Pask" by bucketo (bucketo), CC Attribution, https://sketchfab.com/3d-models/pask-f6af71ea21c5488fab8f1dccec5a2e26

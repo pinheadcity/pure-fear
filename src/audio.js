@@ -8,16 +8,19 @@ export class Audio {
     this.comp = ctx.createDynamicsCompressor(); this.comp.threshold.value = -16; this.comp.ratio.value = 6;
     this.master = ctx.createGain(); // used for "sudden silence"
     this.lp = ctx.createBiquadFilter(); this.lp.type = 'lowpass'; this.lp.frequency.value = 20000; this.lp.Q.value = 0.5;
-    this.master.connect(this.lp); this.lp.connect(this.comp); this.comp.connect(this.out); this.out.connect(ctx.destination);
+    this.master.connect(this.lp); this.lp.connect(this.comp); this.comp.connect(this.out);
+    // a brick-wall limiter last, so nothing ever clips however much piles up at once
+    this.lim = ctx.createDynamicsCompressor(); this.lim.threshold.value = -2; this.lim.knee.value = 0; this.lim.ratio.value = 20; this.lim.attack.value = 0.002; this.lim.release.value = 0.12;
+    this.out.connect(this.lim); this.lim.connect(ctx.destination);
     // tinnitus: rises as it gets close
     this.tin = ctx.createOscillator(); this.tin.frequency.value = 6100; this.tinG = ctx.createGain(); this.tinG.gain.value = 0;
     this.tin.connect(this.tinG); this.tinG.connect(this.out); this.tin.start();
     // sub-audible pressure: a slow 19 Hz throb that swells with dread
     this.sub = ctx.createOscillator(); this.sub.frequency.value = 19; this.subG = ctx.createGain(); this.subG.gain.value = 0;
-    this.sub.connect(this.subG); this.subG.connect(this.comp); this.sub.start();
+    this.sub.connect(this.subG); this.subG.connect(this.out); // around the compressor, so the bed never pumps the mix this.sub.start();
     // near-infrasound bed (as low as headphones really reproduce): two tones 2.5 Hz apart beat against each other,
     // under a low growl of filtered noise. Felt more than heard; silent in safe places so the body learns the difference.
-    this.rumG = ctx.createGain(); this.rumG.gain.value = 0; this.rumG.connect(this.comp);
+    this.rumG = ctx.createGain(); this.rumG.gain.value = 0; this.rumG.connect(this.out);
     for (const f of [33, 35.5]) { const o = ctx.createOscillator(); o.frequency.value = f; const g = ctx.createGain(); g.gain.value = 0.5; o.connect(g); g.connect(this.rumG); o.start(); }    // reverb send
     this.verb = ctx.createConvolver(); this.verb.buffer = this._impulse(2.8, 2.2);
     this.verbIn = ctx.createGain(); this.verbIn.gain.value = 0.35;
@@ -285,7 +288,7 @@ export class Audio {
     if (this._flat) { try { this._flat.o.stop(this.t + 0.05); } catch (e) { } this._flat = null; }
     if (!on || !this.ctx) return; const c = this.ctx, o = c.createOscillator(), g = c.createGain(); o.type = 'sine'; o.frequency.value = 960; o.connect(g); g.connect(this.master); g.gain.setValueAtTime(0.0001, this.t); g.gain.linearRampToValueAtTime(0.06, this.t + 0.02); o.start(); this._flat = { o, g };
   }
-  setRumble(v) { if (this.rumG) this.rumG.gain.setTargetAtTime(Math.max(0, Math.min(1, v)) * 0.9, this.t, 1.5); }
+  setRumble(v) { if (this.rumG) this.rumG.gain.setTargetAtTime(Math.max(0, Math.min(1, v)) * 0.3, this.t, 1.5); }
   // a point beside your head: side -1 left, 1 right; back > 0 behind you. Follows where you are when it starts.
   earPos(side = 1, back = 0.15, up = 0, dist = 0.25) {
     const L = this.listenerPos || [0, 1.6, 0], F = this.listenerFwd || [0, 0, -1];

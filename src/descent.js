@@ -240,7 +240,9 @@ const TRIAL = {
     },
     async run(c, L, t, ctl) {
       const g = c.g, { x, z } = t.fire, y = c.ground(x, z);
-      await c.until(() => c.near(x, z, 7));
+      // you can see where it is from far off: a column of orange light over the altar stones
+      const bc = beacon(c, x, z, 0xff8a30, 18);
+      await c.until(() => c.near(x, z, 7)); bc.visible = false;
       fire(c, x, z, 1.1, { smoke: true });
       const p = c.e.points[1]; p.position.set(x, y + 1.6, z); p.color.set(0xff7a30); p.distance = 14; p.decay = 1.4;
       const total = 45 + Math.min(45, L.n * 2); let left = total, out = 0;
@@ -328,6 +330,12 @@ function build(c, L) {
   // smoke going up from far off, and the way down marked by a red shaft of light
   for (let k = 0; k < 3; k++) { const z = rr(R, Z1, Z0), x = mid(z) + (R() < 0.5 ? -1 : 1) * rr(R, HALF + 15, HALF + 40); plume(c, x, c.ground(x, z), z, { n: 40, h: 60, w: 8, size: 18, speed: 2, color: 0x1a1210, color2: 0x050403, alpha: 0.45 }); }
   c.flags.beacon = beacon(c, ex.x, ex.z); c.flags.beacon.visible = false;
+  // the way is marked: embers still smouldering on the ground down the middle of it, so you can always find it again
+  { const pts = []; for (let z = Z0 - 2; z > Z1 + 2; z -= 4.5) for (const s of [-1, 1]) { const x = mid(z) + s * rr(R, 0.6, 1.6); pts.push([x, z + rr(R, -1, 1)]); }
+    const em = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.07, 0), new THREE.MeshBasicMaterial({ color: 0xff5a18, fog: false, toneMapped: false }), pts.length), o = new THREE.Object3D();
+    pts.forEach(([x, z], i) => { o.position.set(x, c.ground(x, z) + 0.04, z); o.scale.setScalar(rr(R, 0.6, 1.4)); o.updateMatrix(); em.setMatrixAt(i, o.matrix); });
+    em.frustumCulled = false; c.add(em);
+    c.onUpdate(() => { em.material.color.setHSL(0.04, 1, 0.42 + 0.1 * Math.sin(c.timeT * 1.7)); }); }
   c.flags.nav = gridNav(c, -HALF - 12, HALF + 12, Z1 - 4, Z0 + 4, 4, (x, z) => Math.abs(x - mid(z)) < HALF - 0.5);
   c.flags.L = L;
 }

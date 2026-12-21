@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { gltf, sound } from './assets.js';
 import { LINES } from './lines.js';
+import { Body, hasBody, bakeBody, crowdPoses } from './bodies.js';
 
 export const DEMONS = ['damned', 'gadarene', 'watcher', 'locust', 'legion'];
 // target height in metres; humanoid models were generated in an A-pose (arms out at 45 degrees)
@@ -180,10 +181,22 @@ export function demon(c, id, seed = Math.random() * 1000, o = {}) {
 // A drop-in for the old animated cast (cast.js Actor): same calls (place, face, faceTo, play, say, head, pos,
 // visible, update, deform), but the body is a demon. 'walk' is a lurching, uneven gait; a tiny time scale freezes it.
 let actorSeed = 0;
+// which real bodies stand in for each kind of demon
+const RIGS = { damned: ['flayed', 'mottled', 'zombie', 'flayed'], gadarene: ['demon', 'runner'], watcher: ['spike'] };
 export class DemonActor {
   constructor(c, id = 'damned', o = {}) {
     this.c = c; this.g = c.g; this.id = id;
-    this.h = demon(c, id, o.seed ?? 200 + ++actorSeed * 17.9, o); this.root = this.h.root; this.model = this.h.mesh;
+    // a real rigged body where there is one for this kind of demon
+    const pool = (o.crawl ? ['crawler'] : RIGS[id] || []).filter(hasBody), seed = o.seed ?? 200 + ++actorSeed * 17.9;
+    if (pool.length && !o.legacy) {
+      const B = this.body = new Body(pool[Math.floor(Math.abs(Math.sin(seed * 12.9898)) * 43758.5453 % 1 * pool.length)], seed);
+      this.root = B.root; this.model = B.model; c.add(this.root);
+      const self = this; this.h = { root: B.root, mesh: B.model, V: { h: B.height }, get look() { return B.look; }, set look(f) { B.look = f; }, freeze(v = true) { B.frozen = v; } };
+      this.height = B.height; this.state = 'idle'; this.ts = 1; this.yaw = 0; this.crawl = !!o.crawl; if (this.crawl) this.height = 0.7;
+      c.onUpdate(dt => { if (self.root.visible) B.update(dt * self.ts); });
+      return;
+    }
+    this.h = demon(c, id, seed, o); this.root = this.h.root; this.model = this.h.mesh;
     this.height = this.h.V.h * (o.scale || 1); this.state = 'idle'; this.ts = 1; this.ph = Math.random() * 6; this.yaw = 0; this.crawl = !!o.crawl;
     if (this.crawl) this.height = 0.7;
     c.onUpdate(dt => this._tick(dt));
@@ -193,7 +206,7 @@ export class DemonActor {
   place(x, z, yaw = 0, y = 0) { this.root.position.set(x, y, z); this.face(yaw); }
   face(yaw) { this.yaw = yaw; this.root.rotation.y = yaw + Math.PI; }
   faceTo(x, z) { this.face(Math.atan2(-(x - this.root.position.x), -(z - this.root.position.z))); }
-  play(name, fade, ts = 1) { this.state = name; this.ts = ts; this.h.freeze(ts < 0.01); }
+  play(name, fade, ts = 1) { this.state = name; this.ts = ts; if (this.body) { this.body.play(name, fade ?? 0.3, 1); return; } this.h.freeze(ts < 0.01); }
   update() { }
   deform() { return this; }
   set visible(v) { this.root.visible = v; } get visible() { return this.root.visible; }
@@ -204,6 +217,7 @@ export class DemonActor {
     return new Promise(res => this.g.after(dur + 0.25, res));
   }
   _tick(dt) {
+    if (this.body) return;
     const m = this.model, t = (this.c.timeT + this.ph) * this.ts;
     if (this.ts < 0.01) return;
     if (this.crawl) { // on all fours, belly almost on the ground; moving, it scuttles in uneven bursts
@@ -275,6 +289,8 @@ function crowdShape(R) {
   return { dropL: 0.82, dropR: 0.82, fwdL: 0, fwdR: 0, hunch: -0.05, nod: -0.2 - R() * 0.3, tilt: (R() - 0.5) * 0.4 };                                              // stiff, face up, mouth open
 }
 export function damnedCrowd(c, list, { id = 'damned', pool = 10, onGround = true, lie = false, dark = 0.6, seed = 1, scale = 1, low = list.length > 2, collect = null } = {}) {
+  const poses = id === 'damned' ? crowdPoses(lie) : [];
+  if (poses.length) return bodyCrowd(c, list, poses, { pool, onGround, lie, dark, seed, scale, low, collect });
   if (!has(id)) return false;
   const P = Math.min(pool, list.length), groups = Array.from({ length: P }, () => []);
   list.forEach((it, i) => groups[i % P].push(it));
@@ -293,6 +309,35 @@ export function damnedCrowd(c, list, { id = 'damned', pool = 10, onGround = true
     if (collect) collect.push({ im, items });
     im.userData.shared = true; im.frustumCulled = false; im.receiveShadow = true; c.add(im);
     c.onUpdate(() => { mat.userData.u.uT.value = c.timeT; });
+  });
+  return true;
+}
+
+// A crowd of real bodies, each group in a different pose of a different body (never the same figure twice in a row).
+// Far-off crowds use a coarse copy of each pose so hundreds can stand at once.
+function bodyCrowd(c, list, poses, { pool, onGround, lie, dark, seed, scale, low, collect }) {
+  const R = rng(seed * 7.1 + list.length), order = poses.map((p, i) => [R(), p]).sort((a, b) => a[0] - b[0]).map(x => x[1]);
+  const P = Math.min(Math.max(pool, Math.min(order.length, 12)), list.length), groups = Array.from({ length: P }, () => []);
+  list.forEach((it, i) => groups[i % P].push(it));
+  const G = c.g.player.ground;
+  groups.forEach((L, gi) => {
+    if (!L.length) return; const [bid, st, fr] = order[gi % order.length], prone = bid === 'crawler';
+    const parts = bakeBody(bid, st, fr, 1 + (gi / order.length | 0) * 3.7);
+    const shade = (0.55 + R() * 0.45) * Math.min(1.2, dark / 0.5 + 0.2);
+    const items = [];
+    L.forEach(([x, y, z, r, sc0 = 1, tilt = 0]) => {
+      const sc = sc0 * scale, gy = onGround && G ? G(x, z) : 0; _o.position.set(x, gy + y, z);
+      _o.rotation.set(lie && !prone ? -Math.PI / 2 + tilt : tilt, r, 0, lie ? 'YXZ' : 'XYZ');
+      const fat = 0.9 + Math.random() * 0.2; _o.scale.set(sc * fat, sc * (0.92 + Math.random() * 0.16), sc * fat); _o.updateMatrix();
+      items.push({ x, y: gy + y, z, r, tilt, s: _o.scale.clone(), m: _o.matrix.clone() });
+    });
+    for (const { geo, mat } of parts) {
+      const m = mat.clone(); if (mat.onBeforeCompile) m.onBeforeCompile = mat.onBeforeCompile; if (m.color) m.color.multiplyScalar(shade);
+      const im = new THREE.InstancedMesh(low ? lowPoly(geo, 0.03) : geo, m, L.length);
+      items.forEach((it, i) => im.setMatrixAt(i, it.m));
+      im.userData.shared = true; im.frustumCulled = false; im.receiveShadow = true; c.add(im);
+      if (collect) collect.push({ im, items });
+    }
   });
   return true;
 }

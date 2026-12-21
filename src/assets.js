@@ -9,6 +9,8 @@ import { VO_IDS } from './lines.js';
 export const CHARS = ['mama', 'doll', 'dale', 'victim'];
 // AI-made demon bodies (see docs/DEMON-PROMPTS.md); any that are missing are skipped and the old figures stand in
 const DEMON_IDS = ['damned', 'gadarene', 'watcher', 'locust', 'legion'];
+// real rigged bodies (see bodies.js)
+const BODY_FILES = ['flayed', 'mottled', 'zombie', 'crawler', 'demon', 'runner', 'pask', 'spike', 'nurse'];
 const ROUGH = new Set(['decrepit_wallpaper', 'dirty_tiles', 'dirty_concrete', 'rusty_metal_02', 'rusty_corrugated_iron', 'wood_planks_dirt', 'weathered_planks', 'worn_cracked_plaster', 'dirt_floor', 'muddy_tracks', 'dirty_carpet', 'metal_grate_rusty', 'wood_peeling_paint_weathered', 'peeling_painted_wall', 'denim_fabric', 'brown_leather']);
 const texCache = new Map(), matCache = new Map(), gltfCache = new Map(), sndCache = new Map();
 
@@ -43,8 +45,8 @@ export function surf(name, { size = 2, color = 0xffffff, rough = 0.92, metal = 0
 }
 
 export async function loadModels(onProgress) {
-  let n = 0; const all = [...MODELS, 'Xbot', 'XbotLow', ...CHARS, ...DEMON_IDS, ...PROPS];
-  await Promise.all(all.map(name => gltfLoader.loadAsync(CHARS.includes(name) || DEMON_IDS.includes(name) ? `assets/chars/${name}.glb` : PROPS.includes(name) ? `assets/props/${name}.glb` : `assets/mdl/${name}.glb`).then(g => {
+  let n = 0; const all = [...MODELS, 'Xbot', 'XbotLow', ...CHARS, ...DEMON_IDS, ...PROPS, ...BODY_FILES.map(b => 'b:' + b)];
+  await Promise.all(all.map(name => gltfLoader.loadAsync(name.startsWith('b:') ? `assets/bodies/${name.slice(2)}.glb` : CHARS.includes(name) || DEMON_IDS.includes(name) ? `assets/chars/${name}.glb` : PROPS.includes(name) ? `assets/props/${name}.glb` : `assets/mdl/${name}.glb`).then(g => {
     g.scene.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
     gltfCache.set(name, g); onProgress && onProgress(++n / all.length);
   }).catch(e => console.warn('model', name, e))));

@@ -9,6 +9,7 @@ import { voice } from './cast.js';
 import { hellSky, terrain, rocks, plume, fire, particles, worms, chain, rnd, fbm2, ridged, wind, fireRoar, gnash, rumble } from './hell.js';
 import { textCanvas, canvasTex } from './textures.js';
 import { uvBox } from './engine.js';
+import { hasBody, bakeBody } from './bodies.js';
 import { sinFall } from './sins.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -68,7 +69,11 @@ export function maze(c, { w = 9, h = 9, size = 2.4, x0 = 0, z0 = 0, wallH = 2.4,
 export function corpseHide(c, id, x, z, yaw = 0) {
   const y0 = gy(c, x, z), grp = new THREE.Group(); grp.position.set(x, y0, z); grp.rotation.y = yaw; c.add(grp);
   const bodies = [];
-  if (hasDemon('damned')) for (let k = 0; k < 4; k++) {
+  if (hasBody('flayed')) for (let k = 0; k < 4; k++) { // a heap of real bodies, limp, one on another
+    const sub = new THREE.Group(), ids = ['flayed', 'mottled', 'zombie', 'crawler'].filter(hasBody);
+    for (const { geo, mat } of bakeBody(ids[k % ids.length], k % 2 ? 'idle' : 'walk', 0.3 + k * 0.17, 40 + k)) { const m = mat.clone(); if (mat.onBeforeCompile) m.onBeforeCompile = mat.onBeforeCompile; if (m.color) m.color.multiplyScalar(0.7); sub.add(new THREE.Mesh(geo, m)); }
+    sub.rotation.set(-Math.PI / 2 + rnd(-0.25, 0.25), rnd(-0.5, 0.5) + k * 1.4, 0, 'YXZ'); sub.position.set(rnd(-0.5, 0.5), 0.15 + k * 0.22, rnd(-0.5, 0.5) - 0.6); grp.add(sub); bodies.push(sub);
+  } else if (hasDemon('damned')) for (let k = 0; k < 4; k++) {
     const V2 = variant('damned', 900 + id.length * 13 + k * 5.3 + x, { dropL: 0.7, dropR: 0.75, hunch: 0.2 }), m = new THREE.Mesh(lowPoly(V2.geo, 0.035), skin(V2.mat, { dark: 0.45, wet: 0.6 }));
     m.rotation.set(-Math.PI / 2 + rnd(-0.25, 0.25), rnd(-0.5, 0.5) + k * 1.4, 0, 'YXZ'); m.position.set(rnd(-0.5, 0.5), 0.15 + k * 0.22, rnd(-0.5, 0.5) - 0.6); grp.add(m); bodies.push(m);
   }
@@ -302,7 +307,7 @@ const judgment = {
     for (let y = 30; y < 490; y += 15) for (let x = 24; x < 490;) { const w = 8 + Math.random() * 40; g.fillRect(x, y, w, 3); x += w + 6; }
     const page = new THREE.MeshStandardMaterial({ map: canvasTex(cv), roughness: 0.9, side: THREE.DoubleSide });
     c.flags.pages = [];
-    for (const [bx, bz] of [[-7, -30], [7, -30], [0, -45]]) {
+    for (const [bx, bz] of [[-5, -18], [5, -18], [0, -26]]) {
       c.box(bx, 0, bz, 2.4, 1.1, 1.4, surf('dark_rock', { size: 2 }));
       for (const s of [-1, 1]) { const p = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 1.4), page); p.rotation.x = -Math.PI / 2 + 0.25; p.position.set(bx + s * 0.56, 1.16, bz); c.add(p); }
       const piv = new THREE.Group(); piv.position.set(bx, 1.18, bz); c.add(piv); const p = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 1.4), page); p.position.x = 0.55; p.rotation.x = -Math.PI / 2; piv.add(p); c.flags.pages.push(piv);
@@ -317,11 +322,13 @@ const judgment = {
     { spawn: [0, 16, 0], obj: '', async run(c) {
       const g = c.g; g.flashAllowed = false; g.audio.ambience(null); g.audio.setReverb(0.6); g.audio.setRumble(0.5); wind(c, 0.08);
       c.onUpdate(dt => { for (const [i, p] of c.flags.pages.entries()) p.rotation.z = Math.sin(c.timeT * 0.3 + i) > 0.6 ? Math.min(Math.PI, p.rotation.z + dt * 2) : Math.max(0, p.rotation.z - dt * 2); });
-      g.player.speed = 1.1;
       await c.sleep(2.5);
       await verse(c, 'v_books');
       c.objective('Walk to the books.');
-      await c.until(() => c.head().z < -24);
+      // halfway there, every one of them turns to look at you, all at once, and then away again
+      await c.until(() => c.head().z < -6); c.flags.crowd?.turnTo(c.head()); g.audio.chorus(6, 0.1, 2); g.audio.ear('whisper', -1, 0.4);
+      await c.sleep(2.2); c.flags.crowd?.turnTo(null);
+      await c.until(() => c.head().z < -13);
       still(c); g.audio.silence(2); await c.sleep(2.5);
       // your name is read. every one of them turns to look at you.
       c.say('Your name is read aloud.', 4); g.audio.chorus(10, 0.12, 4);
@@ -399,7 +406,7 @@ const tombs = {
     const M = maze(c, { w: W, h: HH, size: S, x0, z0, thick: 1.6, loops: 0.25, solid: (x, z, wx, wz) => {
       const long = wx > wz, n = Math.max(1, Math.round((long ? wx : wz) / 2.6));
       for (let k = 0; k < n; k++) { const t = (k + 0.5) / n - 0.5, px = long ? x + t * wx : x, pz = long ? z : z + t * wz, ht = rnd(1.9, 3.2);
-        c.box(px, H(px, pz) - 0.2, pz, long ? wx / n - 0.25 : wz * 0.9, ht, long ? wz * 0.9 : wz / n - 0.25, Math.random() < 0.5 ? stone : dark, { collide: true });
+        c.box(px, H(px, pz) - 0.2, pz, long ? wx / n - 0.25 : wx * 0.9, ht, long ? wz * 0.9 : wz / n - 0.25, Math.random() < 0.5 ? stone : dark, { collide: true });
         if (Math.random() < 0.35) c.box(px, H(px, pz) + ht - 0.2, pz, long ? wx / n + 0.1 : 1.9, 0.25, long ? 1.9 : wz / n + 0.1, stone); }
     } });
     c.flags.M = M;
