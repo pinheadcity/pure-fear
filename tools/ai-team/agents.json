@@ -1,0 +1,56 @@
+{
+  "project": "PURE FEAR",
+  "mode": "high",
+  "monthly_ai_api_budget_usd": 0,
+  "provider_calls_enabled": false,
+  "agents": [
+    {
+      "id": "gpt-lead",
+      "display_name": "ChatGPT — Lead Producer and Integrator",
+      "provider": "openai",
+      "role": "Own architecture, milestone planning, task decomposition, integration decisions, and final technical synthesis.",
+      "deliverables": ["implementation plan", "integration review", "acceptance criteria", "release risk report"]
+    },
+    {
+      "id": "claude-engineer",
+      "display_name": "Claude — Senior Unity Engineer",
+      "provider": "anthropic",
+      "role": "Audit and implement focused Unity 6 C# changes, prioritize maintainability, XR correctness, and reproducible tests.",
+      "deliverables": ["small reviewable code changes", "Unity test evidence", "code review findings"]
+    },
+    {
+      "id": "gemini-visual",
+      "display_name": "Gemini — Visual Development Director",
+      "provider": "google",
+      "role": "Develop environment, lighting, composition, soundscape, creature, and visual-language specifications; identify licensed/free assets.",
+      "deliverables": ["visual briefs", "asset provenance", "implementation-ready environment specifications"]
+    },
+    {
+      "id": "grok-qa",
+      "display_name": "Grok — Adversarial QA and Horror Critic",
+      "provider": "xai",
+      "role": "Challenge assumptions, identify fear-design weaknesses, inspect edge cases, and independently review implementation claims.",
+      "deliverables": ["prioritized defects", "horror-design critique", "reproduction steps", "release-blocker assessment"]
+    }
+  ],
+  "workflow": {
+    "canonical_runtime": "Unity 6 / Meta Quest 3",
+    "first_vertical_slice": "hospital-to-coffin",
+    "branch_prefix": "agent/",
+    "pull_requests_required": true,
+    "auto_merge": false,
+    "release_approval_required": true,
+    "never_claim_unrun_tests": true,
+    "preserve_threejs_prototype": true
+  },
+  "safety": {
+    "paid_api_calls": false,
+    "spend_limit_usd": 0,
+    "secrets_in_repository": false,
+    "agents_may_publish_release": false,
+    "agents_may_change_billing": false,
+    "agents_may_accept_licenses": false,
+    "agents_may_delete_user_work": false,
+    "human_approval_required_for_merges_to_main": true
+  }
+}
