@@ -29,9 +29,44 @@ namespace PureFear.EditorTools {
       Step("spatial audio (Meta XR Audio HRTF)", SpatialAudio);
       Step("scene", Scene);
       AssetDatabase.SaveAssets();
-      EditorUtility.DisplayDialog("Pure Fear", "Set up complete.\n\nPress Play to test in the editor (with Quest Link for VR), or use Pure Fear > 2. Build APK for Quest.\n\nIf Unity asked to restart for the new Input System, say yes and run this again.", "OK");
+      if (Failures.Count > 0) {
+        string report = "Setup is incomplete. Failed steps:\\n\\n" + string.Join("\\n", Failures) +
+          "\\n\\nOpen the Console, fix the reported issue, and run Set Up Everything again.";
+        Debug.LogError("[Pure Fear] " + report);
+        EditorUtility.DisplayDialog("Pure Fear — setup incomplete", report, "OK");
+        return;
+      }
+      EditorUtility.DisplayDialog("Pure Fear", "Setup successful.\\n\\nPress Play to test in the editor (with Quest Link for VR), or use Pure Fear > 2. Build APK for Quest.\\n\\nIf Unity asked to restart for the new Input System, say yes and run this again.", "OK");
     }
-    static void Step(string name, Action a) { try { a(); Debug.Log("[Pure Fear] " + name + ": done"); } catch (Exception e) { Debug.LogError("[Pure Fear] " + name + " failed: " + e); } }
+    static void Step(string name, Action a) {
+      try { a(); Debug.Log("[Pure Fear] " + name + ": done"); }
+      catch (Exception e) { Failures.Add(name + ": " + e.Message); Debug.LogError("[Pure Fear] " + name + " failed: " + e); }
+    }
+
+    [UnityEditor.MenuItem("Pure Fear/0. Verify Project", priority = 0)]
+    public static void Preflight() {
+      var issues = new List<string>();
+      if (!File.Exists("Packages/manifest.json")) issues.Add("Missing Packages/manifest.json.");
+      else {
+        string json = File.ReadAllText("Packages/manifest.json");
+        foreach (var package in new[] { "com.unity.inputsystem", "com.unity.xr.management", "com.unity.xr.openxr", "com.unity.render-pipelines.universal", "com.meta.xr.sdk.audio" })
+          if (!json.Contains(package)) issues.Add("Package not declared: " + package);
+      }
+      foreach (var asset in new[] { R + "/Anim/Moves.fbx", R + "/Cast/mama.fbx", R + "/Cast/dale.fbx", R + "/Cast/doll.fbx", R + "/Textures/dark_rock_d.jpg", R + "/Textures/dark_rock_n.jpg" })
+        if (!File.Exists(asset)) issues.Add("Missing source asset: " + asset);
+      foreach (var script in new[] { "Scripts/PF.cs", "Scripts/Rig.cs", "Scripts/Descent.cs", "Scripts/HospitalPrologue.cs" })
+        if (!File.Exists("Assets/PureFear/" + script)) issues.Add("Missing runtime script: " + script);
+      if (!File.Exists(SCENE)) issues.Add("Main scene has not been generated. Run Set Up Everything.");
+      foreach (var id in CAST) if (!File.Exists(R + "/Cast/" + id.id + "_prefab.prefab"))
+        issues.Add("Missing generated cast prefab: " + id.id + ". Run Set Up Everything.");
+      if (Application.unityVersion != "6000.0.32f1")
+        issues.Add("Authored for Unity 6000.0.32f1; current editor is " + Application.unityVersion + ".");
+      string report = issues.Count == 0
+        ? "Preflight passed. Required packages, source assets, runtime scripts, scene, and cast prefabs are present. This does not replace a Unity build or Quest device test."
+        : "Preflight found " + issues.Count + " issue(s):\\n\\n" + string.Join("\\n", issues);
+      Debug.Log("[Pure Fear] " + report);
+      EditorUtility.DisplayDialog("Pure Fear — project verification", report, "OK");
+    }
 
     // ---------------------------------------------------------------- URP tuned for Quest
     static void RenderPipeline() {
