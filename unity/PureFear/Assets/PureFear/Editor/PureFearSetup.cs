@@ -128,6 +128,12 @@ namespace PureFear.EditorTools {
       Mat("Gold", "Universal Render Pipeline/Lit", m => { m.SetColor("_BaseColor", new Color(0.85f, 0.62f, 0.2f)); m.SetFloat("_Metallic", 1); m.SetFloat("_Smoothness", 0.7f); m.EnableKeyword("_EMISSION"); m.SetColor("_EmissionColor", new Color(0.25f, 0.15f, 0.02f)); });
       Mat("Chitin", "Universal Render Pipeline/Lit", m => { m.SetColor("_BaseColor", new Color(0.08f, 0.04f, 0.03f)); m.SetFloat("_Smoothness", 0.65f); });
       Mat("WingCutout", "Universal Render Pipeline/Lit", m => { m.SetFloat("_AlphaClip", 1); m.SetFloat("_Cutoff", 0.3f); m.EnableKeyword("_ALPHATEST_ON"); m.SetFloat("_Cull", 0); m.renderQueue = (int)RenderQueue.AlphaTest; m.SetFloat("_Smoothness", 0.3f); });
+
+      // Low-cost, tileable hospital surface maps. Generated in the Editor, never at runtime.
+      Surface("HospitalWall", "hospital_wall", new Color(0.72f, 0.69f, 0.63f), 0.08f, 0f, new Vector2(3, 3));
+      Surface("HospitalFloor", "hospital_floor", new Color(0.34f, 0.35f, 0.34f), 0.18f, 0.02f, new Vector2(5, 5));
+      Surface("HospitalFabric", "hospital_fabric", new Color(0.72f, 0.71f, 0.66f), 0.42f, 0f, new Vector2(2, 2));
+      Surface("HospitalSteel", "hospital_steel", new Color(0.55f, 0.59f, 0.6f), 0.62f, 0.72f, new Vector2(3, 3));
     }
     static Texture2D Load(string n) => AssetDatabase.LoadAssetAtPath<Texture2D>($"{R}/Textures/{n}.jpg");
     static Texture2D Tex(string name, Func<float, float, Color> f) {
@@ -137,6 +143,37 @@ namespace PureFear.EditorTools {
       var ti = (TextureImporter)AssetImporter.GetAtPath(p); ti.alphaIsTransparency = true; ti.wrapMode = TextureWrapMode.Clamp; ti.SaveAndReimport();
       return AssetDatabase.LoadAssetAtPath<Texture2D>(p);
     }
+    static void Surface(string materialName, string textureName, Color tint, float smoothness, float metallic, Vector2 tiling) {
+      var tex = SurfaceTex(textureName, (u, v) => {
+        float broad = Mathf.PerlinNoise(u * 5.3f + 11.2f, v * 5.3f + 3.7f);
+        float fine = Mathf.PerlinNoise(u * 47.1f + 2.4f, v * 47.1f + 19.8f);
+        float grain = Mathf.PerlinNoise(u * 113f + 7f, v * 113f + 31f);
+        float stain = Mathf.Pow(Mathf.Clamp01(1f - Mathf.Abs(broad - 0.43f) * 2.1f), 5f);
+        float value = 0.78f + broad * 0.15f + fine * 0.055f + grain * 0.025f - stain * 0.12f;
+        if (textureName == "hospital_floor") value -= Mathf.Pow(Mathf.Clamp01(1f - Mathf.Abs(fine - 0.5f) * 2f), 9f) * 0.13f;
+        if (textureName == "hospital_fabric") value = 0.88f + fine * 0.07f + ((Mathf.Sin(u * 900f) + Mathf.Sin(v * 900f)) * 0.01f);
+        if (textureName == "hospital_steel") value = 0.9f + fine * 0.08f + grain * 0.02f;
+        return new Color(value, value, value, 1f);
+      });
+      Mat(materialName, "Universal Render Pipeline/Lit", m => {
+        m.SetTexture("_BaseMap", tex); m.SetTextureScale("_BaseMap", tiling);
+        m.SetColor("_BaseColor", tint); m.SetFloat("_Smoothness", smoothness); m.SetFloat("_Metallic", metallic);
+      });
+    }
+    static Texture2D SurfaceTex(string name, Func<float, float, Color> f) {
+      string path = $"{R}/Textures/Gen/{name}.png"; const int size = 256;
+      var texture = new Texture2D(size, size, TextureFormat.RGB24, false, true);
+      texture.name = name; texture.wrapMode = TextureWrapMode.Repeat; texture.filterMode = FilterMode.Bilinear;
+      for (int y = 0; y < size; y++) for (int x = 0; x < size; x++)
+        texture.SetPixel(x, y, f((x + 0.5f) / size, (y + 0.5f) / size));
+      File.WriteAllBytes(path, texture.EncodeToPNG()); Object.DestroyImmediate(texture);
+      AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceUpdate);
+      var importer = (TextureImporter)AssetImporter.GetAtPath(path);
+      importer.sRGBTexture = true; importer.mipmapEnabled = true; importer.wrapMode = TextureWrapMode.Repeat;
+      importer.textureCompression = TextureImporterCompression.Compressed; importer.SaveAndReimport();
+      return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+    }
+
     static void Mat(string name, string shader, Action<Material> set) {
       string p = $"{R}/Materials/{name}.mat"; var sh = Shader.Find(shader); if (!sh) throw new Exception("Required shader not found: " + shader);
       var m = AssetDatabase.LoadAssetAtPath<Material>(p); if (!m) { m = new Material(sh); AssetDatabase.CreateAsset(m, p); } else m.shader = sh;
