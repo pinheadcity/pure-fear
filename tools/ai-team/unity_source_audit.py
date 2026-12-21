@@ -120,9 +120,11 @@ def main() -> int:
     for required in ("workflow_dispatch:", "game-ci/unity-builder@v4",
                      "PureFear.EditorTools.PureFearSetup.BuildForCI",
                      "secrets.UNITY_LICENSE", "secrets.UNITY_EMAIL", "secrets.UNITY_PASSWORD",
-                     "unity/PureFear/build/Android/PureFear.apk"):
+                     "steps.license.outputs.ready", "unity/PureFear/build/Android/PureFear.apk"):
         if required not in build_yaml:
             fail(f"Quest APK workflow is missing required configuration: {required}")
+    if "    env:\\n      UNITY_LICENSE:" in build_yaml:
+        fail("Unity credentials must not be exposed as job-wide environment variables.")
 
     audio_dir = ASSETS / "Resources" / "Audio"
     for name in REQUIRED_AUDIO:
