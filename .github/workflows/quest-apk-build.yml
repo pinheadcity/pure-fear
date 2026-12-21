@@ -62,6 +62,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: PURE-FEAR-Quest-APK
-          path: build/Android/PureFear.apk
+          path: unity/PureFear/build/Android/PureFear.apk
           if-no-files-found: error
           retention-days: 7
