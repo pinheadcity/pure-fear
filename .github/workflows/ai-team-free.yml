@@ -1,0 +1,69 @@
+name: AI Team — Free Coordinator
+
+on:
+  workflow_dispatch:
+    inputs:
+      milestone:
+        description: Milestone task packet to generate
+        required: true
+        type: choice
+        default: hospital-to-coffin
+        options:
+          - hospital-to-coffin
+          - unity-baseline
+          - horror-review
+  pull_request:
+    paths:
+      - "tools/ai-team/**"
+      - "docs/AI-TEAM-CHARTER.md"
+      - "docs/UNIFIED-PROJECT-PLAN.md"
+      - ".github/workflows/ai-team-free.yml"
+  push:
+    branches:
+      - "automation/**"
+    paths:
+      - "tools/ai-team/**"
+      - "docs/AI-TEAM-CHARTER.md"
+      - "docs/UNIFIED-PROJECT-PLAN.md"
+      - ".github/workflows/ai-team-free.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pure-fear-free-ai-coordinator-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  offline-coordinator:
+    name: Offline coordinator checks and task packets
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      PYTHONUNBUFFERED: "1"
+      MILESTONE: ${{ github.event.inputs.milestone || 'hospital-to-coffin' }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Validate agent configuration and project context
+        run: python tools/ai-team/agent_runner.py self-test
+
+      - name: Compile coordinator
+        run: python -m py_compile tools/ai-team/agent_runner.py
+
+      - name: Generate four role-specific task packets
+        run: python tools/ai-team/agent_runner.py packets --milestone "$MILESTONE"
+
+      - name: Upload task packets
+        uses: actions/upload-artifact@v4
+        with:
+          name: pure-fear-agent-packets-${{ env.MILESTONE }}
+          path: build/agent-packets/
+          if-no-files-found: error
+          retention-days: 7
