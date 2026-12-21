@@ -113,7 +113,7 @@ namespace PureFear {
       PauseMenu();
     }
     void PauseMenu() {
-      panel.Show("PAUSED", "THE " + Depths.Roman(index) + " DEPTH:  " + chapter?.Title + "\nTime in hell: " + Clock(PlayerPrefs.GetFloat("pf.time", 0)), new List<MenuItem> { new MenuItem("RESUME", Resume), new MenuItem("RESTART CHAPTER", () => { Resume(); Load(index); }), new MenuItem("OPTIONS", () => Options(PauseMenu)), new MenuItem("QUIT TO MENU", () => { Resume(); ToMenu(); }) });
+      panel.Show("PAUSED", (chapter?.Title ?? "PAUSED") + "\nTime in hell: " + Clock(PlayerPrefs.GetFloat("pf.time", 0)), new List<MenuItem> { new MenuItem("RESUME", Resume), new MenuItem("RESTART CHAPTER", () => { Resume(); Load(index); }), new MenuItem("OPTIONS", () => Options(PauseMenu)), new MenuItem("QUIT TO MENU", () => { Resume(); ToMenu(); }) });
     }
     void Resume() { paused = false; Time.timeScale = 1; AudioListener.pause = false; panel.Hide(); }
 
