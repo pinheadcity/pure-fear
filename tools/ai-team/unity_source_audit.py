@@ -110,6 +110,8 @@ def main() -> int:
         fail("Unity project preflight menu is missing.")
     if "BuildForCI()" not in setup_source or "RunSetup(false)" not in setup_source:
         fail("The noninteractive Unity CI build method is missing.")
+    if 'Path.Combine(projectRoot, "build", "Android")' not in setup_source:
+        fail("The CI APK output is not anchored to the Unity project directory.")
 
     build_workflow = ROOT / ".github" / "workflows" / "quest-apk-build.yml"
     if not build_workflow.is_file():
@@ -117,7 +119,8 @@ def main() -> int:
     build_yaml = build_workflow.read_text(encoding="utf-8")
     for required in ("workflow_dispatch:", "game-ci/unity-builder@v4",
                      "PureFear.EditorTools.PureFearSetup.BuildForCI",
-                     "secrets.UNITY_LICENSE", "secrets.UNITY_EMAIL", "secrets.UNITY_PASSWORD"):
+                     "secrets.UNITY_LICENSE", "secrets.UNITY_EMAIL", "secrets.UNITY_PASSWORD",
+                     "unity/PureFear/build/Android/PureFear.apk"):
         if required not in build_yaml:
             fail(f"Quest APK workflow is missing required configuration: {required}")
 
