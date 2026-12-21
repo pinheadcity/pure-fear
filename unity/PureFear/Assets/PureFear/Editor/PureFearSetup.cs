@@ -111,7 +111,7 @@ namespace PureFear.EditorTools {
       return AssetDatabase.LoadAssetAtPath<Texture2D>(p);
     }
     static void Mat(string name, string shader, Action<Material> set) {
-      string p = $"{R}/Materials/{name}.mat"; var sh = Shader.Find(shader); if (!sh) { Debug.LogError("[Pure Fear] shader not found: " + shader); return; }
+      string p = $"{R}/Materials/{name}.mat"; var sh = Shader.Find(shader); if (!sh) throw new Exception("Required shader not found: " + shader);
       var m = AssetDatabase.LoadAssetAtPath<Material>(p); if (!m) { m = new Material(sh); AssetDatabase.CreateAsset(m, p); } else m.shader = sh;
       set(m); EditorUtility.SetDirty(m);
     }
