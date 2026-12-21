@@ -17,7 +17,7 @@ REQUIRED_SCRIPTS = [
     "Systems.cs", "Spatial.cs", "Sfx.cs", "HospitalPrologue.cs",
 ]
 REQUIRED_AUDIO = [
-    "amb1", "heart", "step1", "c_scream1", "c_eat1", "c_eat3",
+    "amb1", "heart", "breath1", "step1", "c_scream1", "c_eat1", "c_eat3",
     "thud2", "thud5",
 ]
 
@@ -92,8 +92,12 @@ def main() -> int:
     for stage in ("HOSPITAL ROOM", "SEVEN DEADLY SINS", "YOU ARE DEAD.", "Break out.", "Follow the fire."):
         if stage not in prologue:
             fail(f"Prologue stage marker is missing: {stage}")
-    if 'SayText("x_ps116", "PSALM 116:3"' not in prologue:
-        fail("The prologue scripture reading is missing.")
+    if 'SayText("x_ps116", "PSALM 116:3"' not in prologue or 'SayText("x_ps88", "PSALM 88:6"' not in prologue:
+        fail("The hospital or coffin scripture reading is missing.")
+    if "not a rapid strobe" not in prologue.lower():
+        fail("The hospital lighting must not use rapid strobe flashing.")
+    if "Coffin ember light" not in prologue:
+        fail("The coffin interior has no readable light source.")
     if "BuildSinEmblem" not in prologue or "ChildPart" not in prologue:
         fail("The seven-sin emblems or creature local-space rig are missing.")
     if "reducedMotion" not in pf:
