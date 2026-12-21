@@ -35,7 +35,7 @@ Official instructions:
 2. Select **PURE FEAR — Quest APK Build (Free Unity Personal)**.
 3. Choose **Run workflow**.
 4. Wait for the build job to finish.
-5. Open the run and download the `PURE-FEAR-Quest-APK` artifact.
+5. Open the run and download the `PURE-FEAR-Quest-APK` artifact (it contains `PureFear.apk`).
 6. Extract `PureFear.apk` and install it with Meta Quest Developer Hub.
 
 If the license secrets are not configured, the workflow reports that setup is required and skips the Unity build. It will not try paid AI services or ask for secrets in chat.
