@@ -28,6 +28,11 @@ namespace PureFear {
       new Color(0.22f, 0.32f, 0.52f)
     };
 
+    static Material Surface(string name, Material fallback) {
+      var material = Resources.Load<Material>("Materials/" + name);
+      return material ? material : fallback;
+    }
+
     static Material MakeMat(Color c, float emission = 0) {
       var shader = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
       var m = new Material(shader);
@@ -63,10 +68,10 @@ namespace PureFear {
 
     void BuildHospital(World w) {
       NewSceneRoot(w, "Hospital Prologue");
-      wall = MakeMat(new Color(0.19f, 0.2f, 0.2f));
-      floor = MakeMat(new Color(0.075f, 0.08f, 0.08f));
-      steel = MakeMat(new Color(0.22f, 0.25f, 0.26f), 0.05f);
-      sheet = MakeMat(new Color(0.34f, 0.35f, 0.33f));
+      wall = Surface("HospitalWall", MakeMat(new Color(0.19f, 0.2f, 0.2f)));
+      floor = Surface("HospitalFloor", MakeMat(new Color(0.075f, 0.08f, 0.08f)));
+      steel = Surface("HospitalSteel", MakeMat(new Color(0.22f, 0.25f, 0.26f), 0.05f));
+      sheet = Surface("HospitalFabric", MakeMat(new Color(0.34f, 0.35f, 0.33f)));
       monitor = MakeMat(new Color(0.015f, 0.035f, 0.035f), 0.12f);
       creature = MakeMat(new Color(0.008f, 0.006f, 0.008f));
       flesh = MakeMat(new Color(0.19f, 0.12f, 0.11f));
