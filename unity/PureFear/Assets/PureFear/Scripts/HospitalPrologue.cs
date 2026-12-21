@@ -97,10 +97,10 @@ namespace PureFear {
       Part(scene, PrimitiveType.Cube, "Bed headboard", new Vector3(0, 0.5f, -2.0f), new Vector3(1.9f, 1.1f, 0.12f), steel);
       Part(scene, PrimitiveType.Cylinder, "Left rail", new Vector3(-0.95f, 0.25f, -0.1f), new Vector3(0.055f, 1.6f, 0.055f), steel);
       Part(scene, PrimitiveType.Cylinder, "Right rail", new Vector3(0.95f, 0.25f, -0.1f), new Vector3(0.055f, 1.6f, 0.055f), steel);
-      Part(scene, PrimitiveType.Capsule, "Patient left forearm", new Vector3(-0.42f, 0.26f, 0.65f), new Vector3(0.12f, 0.55f, 0.12f), flesh).transform.rotation = Quaternion.Euler(0, 0, -72);
-      Part(scene, PrimitiveType.Capsule, "Patient right forearm", new Vector3(0.42f, 0.26f, 0.65f), new Vector3(0.12f, 0.55f, 0.12f), flesh).transform.rotation = Quaternion.Euler(0, 0, 72);
-      Part(scene, PrimitiveType.Sphere, "Patient left hand", new Vector3(-0.68f, 0.29f, 0.92f), new Vector3(0.16f, 0.09f, 0.2f), flesh);
-      Part(scene, PrimitiveType.Sphere, "Patient right hand", new Vector3(0.68f, 0.29f, 0.92f), new Vector3(0.16f, 0.09f, 0.2f), flesh);
+      Part(scene, PrimitiveType.Capsule, "Patient left forearm", new Vector3(-0.42f, 0.26f, -0.1f), new Vector3(0.12f, 0.55f, 0.12f), flesh).transform.rotation = Quaternion.Euler(0, 0, -72);
+      Part(scene, PrimitiveType.Capsule, "Patient right forearm", new Vector3(0.42f, 0.26f, -0.1f), new Vector3(0.12f, 0.55f, 0.12f), flesh).transform.rotation = Quaternion.Euler(0, 0, 72);
+      Part(scene, PrimitiveType.Sphere, "Patient left hand", new Vector3(-0.68f, 0.29f, 0.18f), new Vector3(0.16f, 0.09f, 0.2f), flesh);
+      Part(scene, PrimitiveType.Sphere, "Patient right hand", new Vector3(0.68f, 0.29f, 0.18f), new Vector3(0.16f, 0.09f, 0.2f), flesh);
 
       // Monitor and a cold, unreliable ceiling light.
       Part(scene, PrimitiveType.Cube, "Monitor stand", new Vector3(-3.7f, 0.35f, 1.6f), new Vector3(0.12f, 1.7f, 0.12f), steel);
@@ -186,9 +186,12 @@ namespace PureFear {
       yield return new WaitForSeconds(1.5f);
       var fluorescent = scene.Find("Failing fluorescent")?.GetComponent<Light>();
       if (fluorescent) {
-        for (int i = 0; i < 7; i++) {
-          fluorescent.intensity = i % 2 == 0 ? 0.035f : 1.4f;
-          yield return new WaitForSeconds(0.11f + i * 0.025f);
+        // Slow, irregular power failure; deliberately not a rapid strobe.
+        for (int i = 0; i < 3; i++) {
+          fluorescent.intensity = 0.08f;
+          yield return new WaitForSeconds(0.38f);
+          fluorescent.intensity = 1.05f;
+          yield return new WaitForSeconds(0.52f + i * 0.08f);
         }
         fluorescent.intensity = 0.24f;
       }
@@ -250,6 +253,7 @@ namespace PureFear {
       g.rig.Fade(0, Color.black, true);
       yield return new WaitForSeconds(2.0f);
       g.Objective("YOU ARE DEAD.");
+      Sfx.Play("breath1", g.rig.head.position, 0.3f, 0.8f, 1.5f, scene, true);
       yield return new WaitForSeconds(2.5f);
       g.Objective("The lid is above you. Break out.");
       var lid = scene.Find("Coffin lid");
@@ -447,7 +451,11 @@ namespace PureFear {
         Part(scene, PrimitiveType.Sphere, "Coffin nail", new Vector3(x, 1.42f, z), Vector3.one * 0.045f, nails);
       }
       Part(scene, PrimitiveType.Cube, "Lid seam", new Vector3(0, 1.22f, 0), new Vector3(1.5f, 0.025f, 2.5f), edge);
-      Part(scene, PrimitiveType.Sphere, "Breath dust", new Vector3(0, 1.15f, 0.3f), new Vector3(0.08f, 0.08f, 0.08f), MakeMat(new Color(0.25f, 0.12f, 0.08f), 0.1f));
+      Part(scene, PrimitiveType.Sphere, "Breath dust", new Vector3(0, 1.15f, 0.3f), new Vector3(0.06f, 0.06f, 0.06f), MakeMat(new Color(0.55f, 0.12f, 0.035f), 1.2f));
+      var emberLight = new GameObject("Coffin ember light").AddComponent<Light>();
+      emberLight.transform.SetParent(scene, false); emberLight.transform.position = new Vector3(0, 1.02f, 0.25f);
+      emberLight.type = LightType.Point; emberLight.range = 2.4f; emberLight.intensity = 0.38f;
+      emberLight.color = new Color(0.55f, 0.16f, 0.07f); emberLight.shadows = LightShadows.None;
       Sfx.Loop("amb1", 0.035f, scene);
     }
   }
