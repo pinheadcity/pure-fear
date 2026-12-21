@@ -12,13 +12,13 @@ Adults only (18+). Extreme horror. Hold **both grips for 2 seconds** at any time
 
 ## Build it
 1. Unity Hub → **Add → Add project from disk** → choose the `unity/PureFear` folder of this repo. Open it
-   (if Hub offers a newer 6000.0 version, accept). First import takes a while.
+   (use the pinned 6000.0.32f1 editor version). First import takes a while.
 2. If Unity asks to restart for the **new Input System**, say **Yes**.
 3. Top menu **Pure Fear → 1. Set Up Everything**. (Re-run it after a restart.) It configures the Quest
    renderer, OpenXR with Meta Quest support, Android settings, the characters, materials and the scene. Setup reports failed steps instead of displaying a false success message.
 4. Run **Pure Fear → 0. Verify Project** and resolve any reported missing package, asset, scene, or prefab.
 5. Top menu **Pure Fear → 2. Build APK for Quest** → produces `Builds/PureFear.apk`.
-5. Plug in the Quest, open Meta Quest Developer Hub, drag `PureFear.apk` onto the device. On the headset it
+6. Plug in the Quest, open Meta Quest Developer Hub, drag `PureFear.apk` onto the device. On the headset it
    appears under **Library → Unknown Sources**.
 
 To try it without building: connect the Quest with **Quest Link** and press **Play** in Unity.
