@@ -163,7 +163,9 @@ namespace PureFear {
         elapsed += beat;
       }
       g.Objective("A sound in the corridor.");
-      yield return new WaitForSeconds(2.5f);
+      yield return new WaitForSeconds(1.0f);
+      yield return g.SayText("x_ps116", "PSALM 116:3", "The sorrows of death compassed me, and the pains of hell gat hold upon me.");
+      yield return new WaitForSeconds(1.5f);
       var monster = scene.Find("The thing at the door");
       if (monster) {
         for (int i = 0; i < 3; i++) {
@@ -174,7 +176,7 @@ namespace PureFear {
         yield return new WaitForSeconds(2.0f);
         g.dread.Push(0.8f);
         while (monster.position.z > 1.15f) {
-          monster.position = Vector3.MoveTowards(monster.position, new Vector3(0, monster.position.y, 1.15f), Time.deltaTime * 0.42f);
+          monster.position = Vector3.MoveTowards(monster.position, new Vector3(0, monster.position.y, 1.15f), Time.deltaTime * 0.58f);
           monster.rotation = Quaternion.Slerp(monster.rotation, Quaternion.Euler(0, 180, -4), Time.deltaTime * 0.25f);
           yield return null;
         }
@@ -322,17 +324,17 @@ namespace PureFear {
         Color.black, Color.black, Color.black, Color.black, new Color(0.1f, 0.02f, 0.01f), Vector3.down, 0.05f);
       Part(scene, PrimitiveType.Cube, "Earth floor", new Vector3(0, -0.72f, 0), new Vector3(8, 0.2f, 8), darkness, true);
       Part(scene, PrimitiveType.Cube, "Coffin base", new Vector3(0, -0.48f, 0), new Vector3(1.55f, 0.16f, 2.45f), wood, true);
-      Part(scene, PrimitiveType.Cube, "Coffin left", new Vector3(-0.78f, 0.15f, 0), new Vector3(0.14f, 1.4f, 2.55f), edge, true);
-      Part(scene, PrimitiveType.Cube, "Coffin right", new Vector3(0.78f, 0.15f, 0), new Vector3(0.14f, 1.4f, 2.55f), edge, true);
-      Part(scene, PrimitiveType.Cube, "Coffin foot", new Vector3(0, 0.15f, 1.28f), new Vector3(1.65f, 1.4f, 0.14f), edge, true);
-      Part(scene, PrimitiveType.Cube, "Coffin head", new Vector3(0, 0.15f, -1.28f), new Vector3(1.65f, 1.4f, 0.14f), edge, true);
-      var lid = Part(scene, PrimitiveType.Cube, "Coffin lid", new Vector3(0, 0.93f, 0), new Vector3(1.72f, 0.18f, 2.7f), wood, true);
+      Part(scene, PrimitiveType.Cube, "Coffin left", new Vector3(-0.78f, 0.35f, 0), new Vector3(0.14f, 1.7f, 2.55f), edge, true);
+      Part(scene, PrimitiveType.Cube, "Coffin right", new Vector3(0.78f, 0.35f, 0), new Vector3(0.14f, 1.7f, 2.55f), edge, true);
+      Part(scene, PrimitiveType.Cube, "Coffin foot", new Vector3(0, 0.35f, 1.28f), new Vector3(1.65f, 1.7f, 0.14f), edge, true);
+      Part(scene, PrimitiveType.Cube, "Coffin head", new Vector3(0, 0.35f, -1.28f), new Vector3(1.65f, 1.7f, 0.14f), edge, true);
+      var lid = Part(scene, PrimitiveType.Cube, "Coffin lid", new Vector3(0, 1.32f, 0), new Vector3(1.72f, 0.18f, 2.7f), wood, true);
       for (int i = 0; i < 8; i++) {
         float x = i % 2 == 0 ? -0.72f : 0.72f;
         float z = -1.0f + (i / 2) * 0.65f;
-        Part(scene, PrimitiveType.Sphere, "Coffin nail", new Vector3(x, 1.04f, z), Vector3.one * 0.045f, nails);
+        Part(scene, PrimitiveType.Sphere, "Coffin nail", new Vector3(x, 1.42f, z), Vector3.one * 0.045f, nails);
       }
-      Part(scene, PrimitiveType.Cube, "Lid seam", new Vector3(0, 0.84f, 0), new Vector3(1.5f, 0.025f, 2.5f), edge);
+      Part(scene, PrimitiveType.Cube, "Lid seam", new Vector3(0, 1.22f, 0), new Vector3(1.5f, 0.025f, 2.5f), edge);
       Part(scene, PrimitiveType.Sphere, "Breath dust", new Vector3(0, 1.15f, 0.3f), new Vector3(0.08f, 0.08f, 0.08f), MakeMat(new Color(0.25f, 0.12f, 0.08f), 0.1f));
       Sfx.Loop("amb1", 0.035f, scene);
     }
