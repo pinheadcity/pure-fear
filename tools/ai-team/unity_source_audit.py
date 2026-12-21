@@ -30,8 +30,8 @@ def balanced(path: Path) -> None:
     # Remove comments, normal/verbatim/interpolated strings and character literals
     # before delimiter checking. This is a structural sanity check, not a C# compiler.
     token = re.compile(
-        r'//[^\\n]*|/\\*[\\s\\S]*?\\*/|@?"(?:\\\\.|[^"\\\\])*"|'
-        r"'(?:\\\\.|[^'\\\\])*'",
+        r'//[^\n]*|/\*[\s\S]*?\*/|@?"(?:\\.|[^"\\])*"|'
+        r"'(?:\\.|[^'\\])*'",
         re.MULTILINE,
     )
     code = token.sub("", source)
@@ -39,7 +39,7 @@ def balanced(path: Path) -> None:
     stack: list[tuple[str, int]] = []
     line = 1
     for ch in code:
-        if ch == "\\n":
+        if ch == "\n":
             line += 1
         elif ch in "([{":
             stack.append((ch, line))
