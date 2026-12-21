@@ -343,7 +343,7 @@ namespace PureFear {
     void BuildSinEmblem(int index, float y, Material glow) {
       // One unmistakable icon per sin makes the seven stages legible at a glance.
       switch (index) {
-        case 0: // Pride: a crown.
+        case 0: { // Pride: a crown.
           for (int i = -2; i <= 2; i++) {
             var spike = Part(scene, PrimitiveType.Cylinder, "Pride crown point",
               new Vector3(i * 0.52f, y + 1.25f + (2 - Mathf.Abs(i)) * 0.24f, 5.8f),
@@ -353,7 +353,8 @@ namespace PureFear {
           Part(scene, PrimitiveType.Cube, "Pride crown band", new Vector3(0, y + 0.72f, 5.8f),
             new Vector3(2.3f, 0.18f, 0.28f), glow);
           break;
-        case 1: // Greed: a stack of coins.
+        }
+        case 1: { // Greed: a stack of coins.
           for (int i = 0; i < 5; i++) {
             var coin = Part(scene, PrimitiveType.Cylinder, "Greed coin",
               new Vector3(0, y + 0.2f + i * 0.22f, 5.8f),
@@ -361,7 +362,8 @@ namespace PureFear {
             coin.transform.rotation = Quaternion.Euler(90, 0, 0);
           }
           break;
-        case 2: // Lust: a pulsing rose-like cluster, deliberately symbolic rather than explicit.
+        }
+        case 2: { // Lust: a symbolic rose-like cluster, not explicit imagery.
           for (int i = 0; i < 7; i++) {
             float a = i * Mathf.PI * 2 / 7f;
             Part(scene, PrimitiveType.Sphere, "Lust petal",
@@ -371,7 +373,8 @@ namespace PureFear {
           Part(scene, PrimitiveType.Sphere, "Lust heart", new Vector3(0, y + 1.1f, 5.65f),
             new Vector3(0.38f, 0.38f, 0.25f), glow);
           break;
-        case 3: // Envy: two watching eyes.
+        }
+        case 3: { // Envy: two watching eyes.
           for (int i = -1; i <= 1; i += 2) {
             Part(scene, PrimitiveType.Sphere, "Envy eye", new Vector3(i * 0.52f, y + 1.2f, 5.8f),
               new Vector3(0.62f, 0.36f, 0.2f), glow);
@@ -379,7 +382,8 @@ namespace PureFear {
               new Vector3(0.16f, 0.22f, 0.08f), voidMat);
           }
           break;
-        case 4: // Gluttony: a mouth that never closes.
+        }
+        case 4: { // Gluttony: a mouth that never closes.
           Part(scene, PrimitiveType.Sphere, "Gluttony mouth", new Vector3(0, y + 1.1f, 5.8f),
             new Vector3(1.55f, 0.78f, 0.18f), voidMat);
           for (int i = -3; i <= 3; i++) {
@@ -387,14 +391,16 @@ namespace PureFear {
               new Vector3(0.13f, 0.24f, 0.1f), glow);
           }
           break;
-        case 5: // Wrath: crossed blades.
+        }
+        case 5: { // Wrath: crossed blades.
           for (int i = -1; i <= 1; i += 2) {
             var blade = Part(scene, PrimitiveType.Cube, "Wrath blade", new Vector3(0, y + 1.1f, 5.8f),
               new Vector3(0.18f, 2.1f, 0.18f), glow);
             blade.transform.rotation = Quaternion.Euler(0, 0, i * 42);
           }
           break;
-        case 6: // Sloth: a clock whose hands have stopped.
+        }
+        case 6: { // Sloth: a clock whose hands have stopped.
           var clock = Part(scene, PrimitiveType.Cylinder, "Sloth clock face", new Vector3(0, y + 1.2f, 5.9f),
             new Vector3(1.35f, 0.12f, 1.35f), glow);
           clock.transform.rotation = Quaternion.Euler(90, 0, 0);
@@ -403,6 +409,7 @@ namespace PureFear {
           Part(scene, PrimitiveType.Cube, "Sloth clock hand", new Vector3(0.25f, y + 1.15f, 5.72f),
             new Vector3(0.55f, 0.08f, 0.08f), voidMat);
           break;
+        }
       }
     }
 
