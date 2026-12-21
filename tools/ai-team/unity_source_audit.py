@@ -104,6 +104,18 @@ def main() -> int:
         fail("Unity setup still lacks explicit failure reporting.")
     if "Verify Project" not in setup_source:
         fail("Unity project preflight menu is missing.")
+    if "BuildForCI()" not in setup_source or "RunSetup(false)" not in setup_source:
+        fail("The noninteractive Unity CI build method is missing.")
+
+    build_workflow = ROOT / ".github" / "workflows" / "quest-apk-build.yml"
+    if not build_workflow.is_file():
+        fail("The optional Quest APK workflow is missing.")
+    build_yaml = build_workflow.read_text(encoding="utf-8")
+    for required in ("workflow_dispatch:", "game-ci/unity-builder@v4",
+                     "PureFear.EditorTools.PureFearSetup.BuildForCI",
+                     "secrets.UNITY_LICENSE", "secrets.UNITY_EMAIL", "secrets.UNITY_PASSWORD"):
+        if required not in build_yaml:
+            fail(f"Quest APK workflow is missing required configuration: {required}")
 
     audio_dir = ASSETS / "Resources" / "Audio"
     for name in REQUIRED_AUDIO:
@@ -114,7 +126,7 @@ def main() -> int:
     print(f"PASS: {len(REQUIRED_SCRIPTS) + 1} C# files have balanced structural delimiters")
     print("PASS: new game -> hospital -> seven sins -> coffin -> existing 66-depth descent")
     print("PASS: scripture reading and referenced audio assets")
-    print("PASS: setup failure reporting and preflight checks")
+    print("PASS: setup failure reporting, preflight, and optional Unity Personal APK workflow")
     print("NOTE: This offline audit is not a Unity compile, APK build, or Quest hardware test.")
     return 0
 
