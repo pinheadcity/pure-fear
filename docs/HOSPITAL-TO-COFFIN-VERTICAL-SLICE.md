@@ -15,7 +15,7 @@
 
 - `Scripts/HospitalPrologue.cs`: new depth-zero chapter; generated hospital set, creature silhouette, heartbeat/footstep/eating audio cues, Psalm 116:3 reading, seven-sin spiral descent, coffin interaction and transition.
 - `Scripts/Descent.cs`: maps depth zero to `HospitalPrologue`; preserves the 66 existing depths and all their indices.
-- `Scripts/PF.cs`: new-game menu starts at depth zero; title and pause UI handle the prologue.
+- `Scripts/PF.cs`: new-game menu starts at depth zero; title and pause UI handle the prologue; a persistent reduced-motion option is available.
 - `Editor/PureFearSetup.cs`: setup failures are reported as failures rather than a false success dialog; adds a project preflight menu and checks before APK build.
 - `tools/ai-team/unity_source_audit.py`: offline structural and resource audit.
 - `.github/workflows/unity-source-audit.yml`: free GitHub Actions audit; no model API calls or paid services.
@@ -35,7 +35,7 @@ The GitHub Actions audit checks repository structure, the pinned Unity version, 
 ## Known production risks to review
 
 - The current creature and hospital set are procedural greybox art made from Unity primitives. They establish blocking and timing, not final character/asset quality.
-- The falling camera motion may cause VR discomfort. Test the duration and provide a reduced-motion option before release.
+- The falling camera motion may cause VR discomfort. A reduced-motion option now slows the descent and darkens the view; it still requires Quest comfort testing.
 - The coffin interaction uses controller trigger/use input rather than true hand-tracked physics. A later pass should add hand contact and push feedback if the Meta XR interaction stack is available.
 - Existing runtime content is generated in code and depends on the Editor setup step producing materials, cast prefabs, and the main scene.
 - Audio is loaded from the repository's existing `Resources/Audio` assets; no new third-party audio was introduced.
