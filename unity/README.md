@@ -21,6 +21,10 @@ Adults only (18+). Extreme horror. Hold **both grips for 2 seconds** at any time
 6. Plug in the Quest, open Meta Quest Developer Hub, drag `PureFear.apk` onto the device. On the headset it
    appears under **Library → Unknown Sources**.
 
+## Optional free GitHub APK build
+
+The repository includes a manual GitHub Actions workflow that can build the Quest APK using Unity Personal and GameCI. It requires the Unity license and account secrets to be configured in GitHub; **never paste those credentials into chat or commit them**. See [the CI build instructions](../docs/UNITY-CI-BUILD.md).
+
 To try it without building: connect the Quest with **Quest Link** and press **Play** in Unity.
 On a PC with no headset, Play runs a desktop version (WASD, mouse, E use/drag, F cover the ember, C crouch, Esc pause).
 
