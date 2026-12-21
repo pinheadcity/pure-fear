@@ -15,7 +15,7 @@ let skinMat = null;
 function deadSkin() {
   if (skinMat) return skinMat;
   // pale and grey, blotched, darker at the knuckles and fingertips (object-space noise: the model has no UVs)
-  const m = new THREE.MeshStandardMaterial({ color: 0xa08a80, roughness: 0.62, metalness: 0 });
+  const m = new THREE.MeshStandardMaterial({ color: 0x8f7a70, roughness: 0.62, metalness: 0 });
   m.onBeforeCompile = sh => {
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vOP;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvOP = position;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
