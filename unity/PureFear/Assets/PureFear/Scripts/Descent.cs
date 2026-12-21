@@ -9,7 +9,7 @@ namespace PureFear {
   // and things that hunt you, growing worse with every depth. Each is built to take about ten minutes.
   public static class Depths {
     public const int Count = 66;
-    public static Chapter Make(int depth) => depth switch { 1 => new OuterDarkness(), 22 => new Pit(), 44 => new Gehenna(), 66 => new Lake(), _ => new GeneratedDepth(depth) };
+    public static Chapter Make(int depth) => depth switch { 0 => new HospitalPrologue(), 1 => new OuterDarkness(), 22 => new Pit(), 44 => new Gehenna(), 66 => new Lake(), _ => new GeneratedDepth(depth) };
     public static string Roman(int n) { var v = new[] { 50, 40, 10, 9, 5, 4, 1 }; var s = new[] { "L", "XL", "X", "IX", "V", "IV", "I" }; var r = ""; for (int i = 0; i < v.Length; i++) while (n >= v[i]) { r += s[i]; n -= v[i]; } return r; }
   }
 

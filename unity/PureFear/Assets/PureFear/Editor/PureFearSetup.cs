@@ -16,9 +16,14 @@ namespace PureFear.EditorTools {
   public static class PureFearSetup {
     const string R = "Assets/PureFear/Resources", SET = "Assets/PureFear/Settings", SCENE = "Assets/PureFear/Main.unity";
     static readonly (string id, float h)[] CAST = { ("mama", 1.7f), ("dale", 1.8f), ("doll", 1.63f) };
+    static readonly List<string> Failures = new List<string>();
 
     [UnityEditor.MenuItem("Pure Fear/1. Set Up Everything", priority = 1)]
-    public static void SetUpEverything() {
+    public static void SetUpEverything() => RunSetup(true);
+    public static void SetUpForCI() => RunSetup(false);
+
+    static void RunSetup(bool interactive) {
+      Failures.Clear();
       Step("render pipeline", RenderPipeline);
       Step("materials", Materials);
       Step("animator + cast prefabs", Cast);
@@ -27,9 +32,68 @@ namespace PureFear.EditorTools {
       Step("spatial audio (Meta XR Audio HRTF)", SpatialAudio);
       Step("scene", Scene);
       AssetDatabase.SaveAssets();
-      EditorUtility.DisplayDialog("Pure Fear", "Set up complete.\n\nPress Play to test in the editor (with Quest Link for VR), or use Pure Fear > 2. Build APK for Quest.\n\nIf Unity asked to restart for the new Input System, say yes and run this again.", "OK");
+      if (Failures.Count > 0) {
+        string report = "Setup is incomplete. Failed steps:\n\n" + string.Join("\n", Failures) +
+          "\n\nOpen the Console, fix the reported issue, and run Set Up Everything again.";
+        Debug.LogError("[Pure Fear] " + report);
+        if (interactive) EditorUtility.DisplayDialog("Pure Fear — setup incomplete", report, "OK");
+        else throw new Exception(report);
+        return;
+      }
+      if (interactive) EditorUtility.DisplayDialog("Pure Fear", "Setup successful.\n\nPress Play to test in the editor (with Quest Link for VR), or use Pure Fear > 2. Build APK for Quest.\n\nIf Unity asked to restart for the new Input System, say yes and run this again.", "OK");
+      else Debug.Log("[Pure Fear] CI setup completed successfully.");
     }
-    static void Step(string name, Action a) { try { a(); Debug.Log("[Pure Fear] " + name + ": done"); } catch (Exception e) { Debug.LogError("[Pure Fear] " + name + " failed: " + e); } }
+
+    public static void BuildForCI() {
+      RunSetup(false);
+      if (EditorUserBuildSettings.activeBuildTarget != BuildTarget.Android)
+        throw new Exception("GameCI must invoke this method with the Android build target selected.");
+      var scenes = EditorBuildSettings.scenes.Where(x => x.enabled).Select(x => x.path).ToArray();
+      if (scenes.Length == 0) throw new Exception("No enabled Unity scenes were generated.");
+      string projectRoot = Directory.GetParent(Application.dataPath).FullName;
+      string outputDir = Path.Combine(projectRoot, "build", "Android");
+      string outputPath = Path.Combine(outputDir, "PureFear.apk");
+      Directory.CreateDirectory(outputDir);
+      var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions {
+        scenes = scenes,
+        locationPathName = outputPath,
+        target = BuildTarget.Android,
+        options = BuildOptions.None
+      });
+      if (report.summary.result != UnityEditor.Build.Reporting.BuildResult.Succeeded)
+        throw new Exception("Quest APK build failed: " + report.summary.result + " (" + report.summary.totalErrors + " errors).");
+      Debug.Log("[Pure Fear] CI APK created: " + outputPath);
+    }
+
+    static void Step(string name, Action a) {
+      try { a(); Debug.Log("[Pure Fear] " + name + ": done"); }
+      catch (Exception e) { Failures.Add(name + ": " + e.Message); Debug.LogError("[Pure Fear] " + name + " failed: " + e); }
+    }
+
+    [UnityEditor.MenuItem("Pure Fear/0. Verify Project", priority = 0)]
+    public static void Preflight() {
+      var issues = new List<string>();
+      if (!File.Exists("Packages/manifest.json")) issues.Add("Missing Packages/manifest.json.");
+      else {
+        string json = File.ReadAllText("Packages/manifest.json");
+        foreach (var package in new[] { "com.unity.inputsystem", "com.unity.xr.management", "com.unity.xr.openxr", "com.unity.render-pipelines.universal", "com.meta.xr.sdk.audio" })
+          if (!json.Contains(package)) issues.Add("Package not declared: " + package);
+      }
+      foreach (var asset in new[] { R + "/Anim/Moves.fbx", R + "/Cast/mama.fbx", R + "/Cast/dale.fbx", R + "/Cast/doll.fbx", R + "/Textures/dark_rock_d.jpg", R + "/Textures/dark_rock_n.jpg" })
+        if (!File.Exists(asset)) issues.Add("Missing source asset: " + asset);
+      foreach (var script in new[] { "Scripts/PF.cs", "Scripts/Rig.cs", "Scripts/Descent.cs", "Scripts/HospitalPrologue.cs" })
+        if (!File.Exists("Assets/PureFear/" + script)) issues.Add("Missing runtime script: " + script);
+      if (!File.Exists(SCENE)) issues.Add("Main scene has not been generated. Run Set Up Everything.");
+      foreach (var id in CAST) if (!File.Exists(R + "/Cast/" + id.id + "_prefab.prefab"))
+        issues.Add("Missing generated cast prefab: " + id.id + ". Run Set Up Everything.");
+      if (Application.unityVersion != "6000.0.32f1")
+        issues.Add("Authored for Unity 6000.0.32f1; current editor is " + Application.unityVersion + ".");
+      string report = issues.Count == 0
+        ? "Preflight passed. Required packages, source assets, runtime scripts, scene, and cast prefabs are present. This does not replace a Unity build or Quest device test."
+        : "Preflight found " + issues.Count + " issue(s):\n\n" + string.Join("\n", issues);
+      Debug.Log("[Pure Fear] " + report);
+      EditorUtility.DisplayDialog("Pure Fear — project verification", report, "OK");
+    }
 
     // ---------------------------------------------------------------- URP tuned for Quest
     static void RenderPipeline() {
@@ -64,6 +128,12 @@ namespace PureFear.EditorTools {
       Mat("Gold", "Universal Render Pipeline/Lit", m => { m.SetColor("_BaseColor", new Color(0.85f, 0.62f, 0.2f)); m.SetFloat("_Metallic", 1); m.SetFloat("_Smoothness", 0.7f); m.EnableKeyword("_EMISSION"); m.SetColor("_EmissionColor", new Color(0.25f, 0.15f, 0.02f)); });
       Mat("Chitin", "Universal Render Pipeline/Lit", m => { m.SetColor("_BaseColor", new Color(0.08f, 0.04f, 0.03f)); m.SetFloat("_Smoothness", 0.65f); });
       Mat("WingCutout", "Universal Render Pipeline/Lit", m => { m.SetFloat("_AlphaClip", 1); m.SetFloat("_Cutoff", 0.3f); m.EnableKeyword("_ALPHATEST_ON"); m.SetFloat("_Cull", 0); m.renderQueue = (int)RenderQueue.AlphaTest; m.SetFloat("_Smoothness", 0.3f); });
+
+      // Low-cost, tileable hospital surface maps. Generated in the Editor, never at runtime.
+      Surface("HospitalWall", "hospital_wall", new Color(0.72f, 0.69f, 0.63f), 0.08f, 0f, new Vector2(3, 3));
+      Surface("HospitalFloor", "hospital_floor", new Color(0.34f, 0.35f, 0.34f), 0.18f, 0.02f, new Vector2(5, 5));
+      Surface("HospitalFabric", "hospital_fabric", new Color(0.72f, 0.71f, 0.66f), 0.42f, 0f, new Vector2(2, 2));
+      Surface("HospitalSteel", "hospital_steel", new Color(0.55f, 0.59f, 0.6f), 0.62f, 0.72f, new Vector2(3, 3));
     }
     static Texture2D Load(string n) => AssetDatabase.LoadAssetAtPath<Texture2D>($"{R}/Textures/{n}.jpg");
     static Texture2D Tex(string name, Func<float, float, Color> f) {
@@ -73,8 +143,39 @@ namespace PureFear.EditorTools {
       var ti = (TextureImporter)AssetImporter.GetAtPath(p); ti.alphaIsTransparency = true; ti.wrapMode = TextureWrapMode.Clamp; ti.SaveAndReimport();
       return AssetDatabase.LoadAssetAtPath<Texture2D>(p);
     }
+    static void Surface(string materialName, string textureName, Color tint, float smoothness, float metallic, Vector2 tiling) {
+      var tex = SurfaceTex(textureName, (u, v) => {
+        float broad = Mathf.PerlinNoise(u * 5.3f + 11.2f, v * 5.3f + 3.7f);
+        float fine = Mathf.PerlinNoise(u * 47.1f + 2.4f, v * 47.1f + 19.8f);
+        float grain = Mathf.PerlinNoise(u * 113f + 7f, v * 113f + 31f);
+        float stain = Mathf.Pow(Mathf.Clamp01(1f - Mathf.Abs(broad - 0.43f) * 2.1f), 5f);
+        float value = 0.78f + broad * 0.15f + fine * 0.055f + grain * 0.025f - stain * 0.12f;
+        if (textureName == "hospital_floor") value -= Mathf.Pow(Mathf.Clamp01(1f - Mathf.Abs(fine - 0.5f) * 2f), 9f) * 0.13f;
+        if (textureName == "hospital_fabric") value = 0.88f + fine * 0.07f + ((Mathf.Sin(u * 900f) + Mathf.Sin(v * 900f)) * 0.01f);
+        if (textureName == "hospital_steel") value = 0.9f + fine * 0.08f + grain * 0.02f;
+        return new Color(value, value, value, 1f);
+      });
+      Mat(materialName, "Universal Render Pipeline/Lit", m => {
+        m.SetTexture("_BaseMap", tex); m.SetTextureScale("_BaseMap", tiling);
+        m.SetColor("_BaseColor", tint); m.SetFloat("_Smoothness", smoothness); m.SetFloat("_Metallic", metallic);
+      });
+    }
+    static Texture2D SurfaceTex(string name, Func<float, float, Color> f) {
+      string path = $"{R}/Textures/Gen/{name}.png"; const int size = 256;
+      var texture = new Texture2D(size, size, TextureFormat.RGB24, false, true);
+      texture.name = name; texture.wrapMode = TextureWrapMode.Repeat; texture.filterMode = FilterMode.Bilinear;
+      for (int y = 0; y < size; y++) for (int x = 0; x < size; x++)
+        texture.SetPixel(x, y, f((x + 0.5f) / size, (y + 0.5f) / size));
+      File.WriteAllBytes(path, texture.EncodeToPNG()); Object.DestroyImmediate(texture);
+      AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceUpdate);
+      var importer = (TextureImporter)AssetImporter.GetAtPath(path);
+      importer.sRGBTexture = true; importer.mipmapEnabled = true; importer.wrapMode = TextureWrapMode.Repeat;
+      importer.textureCompression = TextureImporterCompression.Compressed; importer.SaveAndReimport();
+      return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+    }
+
     static void Mat(string name, string shader, Action<Material> set) {
-      string p = $"{R}/Materials/{name}.mat"; var sh = Shader.Find(shader); if (!sh) { Debug.LogError("[Pure Fear] shader not found: " + shader); return; }
+      string p = $"{R}/Materials/{name}.mat"; var sh = Shader.Find(shader); if (!sh) throw new Exception("Required shader not found: " + shader);
       var m = AssetDatabase.LoadAssetAtPath<Material>(p); if (!m) { m = new Material(sh); AssetDatabase.CreateAsset(m, p); } else m.shader = sh;
       set(m); EditorUtility.SetDirty(m);
     }
@@ -160,6 +261,13 @@ namespace PureFear.EditorTools {
 
     [UnityEditor.MenuItem("Pure Fear/2. Build APK for Quest", priority = 2)]
     public static void Build() {
+      var missing = new List<string>();
+      if (!File.Exists(SCENE)) missing.Add("Main scene is missing. Run Set Up Everything.");
+      foreach (var id in CAST) if (!File.Exists(R + "/Cast/" + id.id + "_prefab.prefab")) missing.Add("Cast prefab missing: " + id.id);
+      if (missing.Count > 0) {
+        EditorUtility.DisplayDialog("Pure Fear — cannot build", string.Join("\n", missing), "OK");
+        return;
+      }
       if (EditorUserBuildSettings.activeBuildTarget != BuildTarget.Android) EditorUserBuildSettings.SwitchActiveBuildTarget(BuildTargetGroup.Android, BuildTarget.Android);
       Directory.CreateDirectory("Builds");
       var r = BuildPipeline.BuildPlayer(new BuildPlayerOptions { scenes = new[] { SCENE }, locationPathName = "Builds/PureFear.apk", target = BuildTarget.Android, options = BuildOptions.None });

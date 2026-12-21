@@ -1,0 +1,35 @@
+name: PURE FEAR — Unity Source Audit
+
+on:
+  push:
+    paths:
+      - "unity/PureFear/**"
+      - "tools/ai-team/unity_source_audit.py"
+      - ".github/workflows/unity-source-audit.yml"
+  pull_request:
+    paths:
+      - "unity/PureFear/**"
+      - "tools/ai-team/unity_source_audit.py"
+      - ".github/workflows/unity-source-audit.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pure-fear-unity-audit-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  source-audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Audit Unity project structure and prologue integration
+        run: python tools/ai-team/unity_source_audit.py

@@ -1,10 +1,10 @@
 # PURE FEAR: native Quest build (Unity)
 
-Hell as Scripture describes it, as a native Meta Quest app: four places you have to survive, not ride through.
+Hell as Scripture describes it, as a native Meta Quest app. The opening begins with a hospital death, a fall through the seven deadly sins, and a coffin escape before the 66-depth descent.
 Adults only (18+). Extreme horror. Hold **both grips for 2 seconds** at any time to pause / exit.
 
 ## What you need (one time)
-1. **Unity Hub** (https://unity.com/download), then install **Unity 6 LTS (6000.0.x)** with the modules
+1. **Unity Hub** (https://unity.com/download), then install **Unity 6.0.32f1 (6000.0.32f1)** with the modules
    **Android Build Support** + **OpenJDK** + **Android SDK & NDK Tools**.
 2. On the Quest 3: enable **Developer Mode** (Meta Horizon app on your phone → Devices → your headset →
    Headset settings → Developer mode). A free Meta developer account is required.
@@ -12,13 +12,18 @@ Adults only (18+). Extreme horror. Hold **both grips for 2 seconds** at any time
 
 ## Build it
 1. Unity Hub → **Add → Add project from disk** → choose the `unity/PureFear` folder of this repo. Open it
-   (if Hub offers a newer 6000.0 version, accept). First import takes a while.
+   (use the pinned 6000.0.32f1 editor version). First import takes a while.
 2. If Unity asks to restart for the **new Input System**, say **Yes**.
 3. Top menu **Pure Fear → 1. Set Up Everything**. (Re-run it after a restart.) It configures the Quest
-   renderer, OpenXR with Meta Quest support, Android settings, the characters, materials and the scene.
-4. Top menu **Pure Fear → 2. Build APK for Quest** → produces `Builds/PureFear.apk`.
-5. Plug in the Quest, open Meta Quest Developer Hub, drag `PureFear.apk` onto the device. On the headset it
+   renderer, OpenXR with Meta Quest support, Android settings, the characters, materials and the scene. Setup reports failed steps instead of displaying a false success message.
+4. Run **Pure Fear → 0. Verify Project** and resolve any reported missing package, asset, scene, or prefab.
+5. Top menu **Pure Fear → 2. Build APK for Quest** → produces `Builds/PureFear.apk`.
+6. Plug in the Quest, open Meta Quest Developer Hub, drag `PureFear.apk` onto the device. On the headset it
    appears under **Library → Unknown Sources**.
+
+## Optional free GitHub APK build
+
+The repository includes a manual GitHub Actions workflow that can build the Quest APK using Unity Personal and GameCI. It requires the Unity license and account secrets to be configured in GitHub; **never paste those credentials into chat or commit them**. See [the CI build instructions](../docs/UNITY-CI-BUILD.md).
 
 To try it without building: connect the Quest with **Quest Link** and press **Play** in Unity.
 On a PC with no headset, Play runs a desktop version (WASD, mouse, E use/drag, F cover the ember, C crouch, Esc pause).
@@ -33,6 +38,10 @@ On a PC with no headset, Play runs a desktop version (WASD, mouse, E use/drag, F
 | Crouch / hide | physically crouch (hide in hollows when the locusts come) |
 | Menus | point with the right hand, trigger |
 | Pause | both grips, 2 seconds |
+
+## Opening prologue
+
+New Game starts in a hospital room. A creature approaches as the heartbeat slows; the player is consumed, falls through seven distinct sin emblems, then wakes inside a coffin and must break the lid open. The prologue transitions directly into Outer Darkness (depth I), where the existing ember-and-fire gameplay begins. The options menu includes **FALL MOTION: REDUCED** to slow and darken the falling sequence for VR comfort. During the coffin escape, repeatedly pull a controller trigger (or press E / click on desktop) to force the lid off.
 
 ## The Descent: 66 depths (about 666 minutes)
 BEGIN THE DESCENT and keep going down. Each depth is built to take about ten minutes; a clock in the pause menu

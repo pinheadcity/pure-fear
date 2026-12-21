@@ -5,14 +5,14 @@ using UnityEngine;
 namespace PureFear {
   // PURE FEAR: hell as Scripture describes it. The one component in the scene; everything else is built at runtime.
   public class PF : MonoBehaviour {
-    public static PF I; public Rig rig; public bool paused, smoothTurn, seated; public string ending; public Ember ember; public Dread dread; public int checkpoint;
+    public static PF I; public Rig rig; public bool paused, smoothTurn, seated, reducedMotion; public string ending; public Ember ember; public Dread dread; public int checkpoint;
     Panel panel; Captions captions; Runner runner; World world; Chapter chapter; int index = -1; float depthStart; Coroutine run; bool busy;
     Chapter Make(int depth) => Depths.Make(depth);   // index is the depth, 1..66
     float playTime; float saveT;
 
     void Awake() {
       I = this; Application.targetFrameRate = 90; QualitySettings.vSyncCount = 0;
-      smoothTurn = PlayerPrefs.GetInt("pf.smooth", 0) == 1; seated = PlayerPrefs.GetInt("pf.seated", 0) == 1; Sfx.Volume = PlayerPrefs.GetFloat("pf.vol", 1);
+      smoothTurn = PlayerPrefs.GetInt("pf.smooth", 0) == 1; seated = PlayerPrefs.GetInt("pf.seated", 0) == 1; reducedMotion = PlayerPrefs.GetInt("pf.reducedMotion", 0) == 1; Sfx.Volume = PlayerPrefs.GetFloat("pf.vol", 1);
       rig = Rig.Build(); panel = new Panel(); captions = new Captions(); dread = Dread.Make(transform);
     }
     void Start() { StartCoroutine(Boot()); }
@@ -45,7 +45,7 @@ namespace PureFear {
       int unlocked = PlayerPrefs.GetInt("pf.unlocked", 1), cont = PlayerPrefs.GetInt("pf.depth", 0);
       var items = new List<MenuItem>();
       if (cont >= 1 && cont <= Depths.Count) items.Add(new MenuItem("CONTINUE  (DEPTH " + Depths.Roman(cont) + ")", () => Load(cont, PlayerPrefs.GetInt("pf.cp", 0))));
-      items.Add(new MenuItem("BEGIN THE DESCENT", () => Load(1)));
+      items.Add(new MenuItem("BEGIN THE DESCENT", () => Load(0)));
       items.Add(new MenuItem("DEPTHS REACHED", () => DepthMenu(0, unlocked)));
       items.Add(new MenuItem("OPTIONS", () => Options(MainMenu)));
       items.Add(new MenuItem("QUIT", Application.Quit));
@@ -63,6 +63,7 @@ namespace PureFear {
       panel.Show("OPTIONS", null, new List<MenuItem> {
         new MenuItem(() => "TURN: " + (smoothTurn ? "SMOOTH" : "SNAP"), () => { smoothTurn = !smoothTurn; PlayerPrefs.SetInt("pf.smooth", smoothTurn ? 1 : 0); }),
         new MenuItem(() => "SEATED: " + (seated ? "ON" : "OFF"), () => { seated = !seated; PlayerPrefs.SetInt("pf.seated", seated ? 1 : 0); }),
+        new MenuItem(() => "FALL MOTION: " + (reducedMotion ? "REDUCED" : "FULL"), () => { reducedMotion = !reducedMotion; PlayerPrefs.SetInt("pf.reducedMotion", reducedMotion ? 1 : 0); }),
         new MenuItem(() => "VOLUME: " + Mathf.RoundToInt(Sfx.Volume * 100) + "%", () => { Sfx.Volume = Sfx.Volume >= 1 ? 0.25f : Sfx.Volume + 0.25f; AudioListener.volume = Sfx.Volume; PlayerPrefs.SetFloat("pf.vol", Sfx.Volume); }),
         new MenuItem("BACK", () => back()) });
     }
@@ -75,7 +76,7 @@ namespace PureFear {
       chapter.Build(world); yield return null;
       rig.Teleport(chapter.Spawn(world), chapter.spawnYaw);
       depthStart = Time.unscaledTime;
-      if (cp == 0) { captions.Msg("THE " + Depths.Roman(i) + " DEPTH:  " + chapter.Title, 4); StartCoroutine(Later(2, () => captions.Sub("", chapter.Sub, new Color(0.8f, 0.75f, 0.7f), 6))); }
+      if (cp == 0) { captions.Msg(i == 0 ? chapter.Title : "THE " + Depths.Roman(i) + " DEPTH:  " + chapter.Title, 4); StartCoroutine(Later(2, () => captions.Sub("", chapter.Sub, new Color(0.8f, 0.75f, 0.7f), 6))); }
       yield return new WaitForSeconds(0.6f); rig.Fade(0); busy = false;
       run = StartCoroutine(RunChapter());
     }
@@ -113,7 +114,7 @@ namespace PureFear {
       PauseMenu();
     }
     void PauseMenu() {
-      panel.Show("PAUSED", "THE " + Depths.Roman(index) + " DEPTH:  " + chapter?.Title + "\nTime in hell: " + Clock(PlayerPrefs.GetFloat("pf.time", 0)), new List<MenuItem> { new MenuItem("RESUME", Resume), new MenuItem("RESTART CHAPTER", () => { Resume(); Load(index); }), new MenuItem("OPTIONS", () => Options(PauseMenu)), new MenuItem("QUIT TO MENU", () => { Resume(); ToMenu(); }) });
+      panel.Show("PAUSED", (chapter?.Title ?? "PAUSED") + "\nTime in hell: " + Clock(PlayerPrefs.GetFloat("pf.time", 0)), new List<MenuItem> { new MenuItem("RESUME", Resume), new MenuItem("RESTART CHAPTER", () => { Resume(); Load(index); }), new MenuItem("OPTIONS", () => Options(PauseMenu)), new MenuItem("QUIT TO MENU", () => { Resume(); ToMenu(); }) });
     }
     void Resume() { paused = false; Time.timeScale = 1; AudioListener.pause = false; panel.Hide(); }
 
