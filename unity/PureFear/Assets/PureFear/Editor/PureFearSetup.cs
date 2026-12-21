@@ -16,9 +16,11 @@ namespace PureFear.EditorTools {
   public static class PureFearSetup {
     const string R = "Assets/PureFear/Resources", SET = "Assets/PureFear/Settings", SCENE = "Assets/PureFear/Main.unity";
     static readonly (string id, float h)[] CAST = { ("mama", 1.7f), ("dale", 1.8f), ("doll", 1.63f) };
+    static readonly List<string> Failures = new List<string>();
 
     [UnityEditor.MenuItem("Pure Fear/1. Set Up Everything", priority = 1)]
     public static void SetUpEverything() {
+      Failures.Clear();
       Step("render pipeline", RenderPipeline);
       Step("materials", Materials);
       Step("animator + cast prefabs", Cast);
@@ -160,6 +162,13 @@ namespace PureFear.EditorTools {
 
     [UnityEditor.MenuItem("Pure Fear/2. Build APK for Quest", priority = 2)]
     public static void Build() {
+      var missing = new List<string>();
+      if (!File.Exists(SCENE)) missing.Add("Main scene is missing. Run Set Up Everything.");
+      foreach (var id in CAST) if (!File.Exists(R + "/Cast/" + id.id + "_prefab.prefab")) missing.Add("Cast prefab missing: " + id.id);
+      if (missing.Count > 0) {
+        EditorUtility.DisplayDialog("Pure Fear — cannot build", string.Join("\\n", missing), "OK");
+        return;
+      }
       if (EditorUserBuildSettings.activeBuildTarget != BuildTarget.Android) EditorUserBuildSettings.SwitchActiveBuildTarget(BuildTargetGroup.Android, BuildTarget.Android);
       Directory.CreateDirectory("Builds");
       var r = BuildPipeline.BuildPlayer(new BuildPlayerOptions { scenes = new[] { SCENE }, locationPathName = "Builds/PureFear.apk", target = BuildTarget.Android, options = BuildOptions.None });
