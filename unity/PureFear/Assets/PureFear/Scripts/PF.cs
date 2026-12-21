@@ -45,7 +45,7 @@ namespace PureFear {
       int unlocked = PlayerPrefs.GetInt("pf.unlocked", 1), cont = PlayerPrefs.GetInt("pf.depth", 0);
       var items = new List<MenuItem>();
       if (cont >= 1 && cont <= Depths.Count) items.Add(new MenuItem("CONTINUE  (DEPTH " + Depths.Roman(cont) + ")", () => Load(cont, PlayerPrefs.GetInt("pf.cp", 0))));
-      items.Add(new MenuItem("BEGIN THE DESCENT", () => Load(1)));
+      items.Add(new MenuItem("BEGIN THE DESCENT", () => Load(0)));
       items.Add(new MenuItem("DEPTHS REACHED", () => DepthMenu(0, unlocked)));
       items.Add(new MenuItem("OPTIONS", () => Options(MainMenu)));
       items.Add(new MenuItem("QUIT", Application.Quit));
@@ -75,7 +75,7 @@ namespace PureFear {
       chapter.Build(world); yield return null;
       rig.Teleport(chapter.Spawn(world), chapter.spawnYaw);
       depthStart = Time.unscaledTime;
-      if (cp == 0) { captions.Msg("THE " + Depths.Roman(i) + " DEPTH:  " + chapter.Title, 4); StartCoroutine(Later(2, () => captions.Sub("", chapter.Sub, new Color(0.8f, 0.75f, 0.7f), 6))); }
+      if (cp == 0) { captions.Msg(i == 0 ? chapter.Title : "THE " + Depths.Roman(i) + " DEPTH:  " + chapter.Title, 4); StartCoroutine(Later(2, () => captions.Sub("", chapter.Sub, new Color(0.8f, 0.75f, 0.7f), 6))); }
       yield return new WaitForSeconds(0.6f); rig.Fade(0); busy = false;
       run = StartCoroutine(RunChapter());
     }
