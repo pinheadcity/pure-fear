@@ -102,7 +102,7 @@ def main() -> int:
         fail("Missing required shaders can still be silently skipped.")
     if "Failures.Count > 0" not in setup_source or "setup incomplete" not in setup_source.lower():
         fail("Unity setup still lacks explicit failure reporting.")
-    if "Verify Project" not in setup:
+    if "Verify Project" not in setup_source:
         fail("Unity project preflight menu is missing.")
 
     audio_dir = ASSETS / "Resources" / "Audio"
