@@ -13,7 +13,7 @@
 
 ## Code changes
 
-- `Scripts/HospitalPrologue.cs`: new depth-zero chapter; generated hospital set, creature silhouette, heartbeat/footstep/eating audio cues, Psalm 116:3 reading, seven-sin spiral descent, coffin interaction and transition.
+- `Scripts/HospitalPrologue.cs`: new depth-zero chapter; generated hospital set, creature silhouette, heartbeat/footstep/eating audio cues, Psalm 116:3 and Psalm 88:6 readings, seven-sin spiral descent, coffin interaction and transition.
 - `Scripts/Descent.cs`: maps depth zero to `HospitalPrologue`; preserves the 66 existing depths and all their indices.
 - `Scripts/PF.cs`: new-game menu starts at depth zero; title and pause UI handle the prologue; a persistent reduced-motion option is available.
 - `Editor/PureFearSetup.cs`: setup failures are reported as failures rather than a false success dialog; adds a project preflight menu and checks before APK build.
@@ -43,10 +43,10 @@ The GitHub Actions audit checks repository structure, the pinned Unity version, 
 ## Acceptance gates
 
 - The hospital sequence begins on New Game and cannot be walked through before the opening animation starts.
-- The player can look around but cannot locomote during the hospital, fall, or closed-coffin phases.
+- The player can look around but cannot locomote during the hospital, fall, or closed-coffin phases. Hospital lighting uses slow power fluctuations, not rapid strobing.
 - The creature remains attached to its own rig while approaching and leaning toward the player.
 - Each of the seven sins is visible in order during the downward movement.
 - The coffin requires deliberate input to open, provides clear feedback, and cannot soft-lock.
 - The transition enters Outer Darkness without returning to the main menu.
-- Scripture text is shown accurately as KJV Psalm 116:3.
+- Scripture text is shown accurately as KJV Psalm 116:3 and Psalm 88:6.
 - No Unity build or Quest compatibility claim is made until tested in the actual editor/device environment.
