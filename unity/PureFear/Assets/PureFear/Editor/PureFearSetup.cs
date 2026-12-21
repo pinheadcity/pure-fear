@@ -19,7 +19,10 @@ namespace PureFear.EditorTools {
     static readonly List<string> Failures = new List<string>();
 
     [UnityEditor.MenuItem("Pure Fear/1. Set Up Everything", priority = 1)]
-    public static void SetUpEverything() {
+    public static void SetUpEverything() => RunSetup(true);
+    public static void SetUpForCI() => RunSetup(false);
+
+    static void RunSetup(bool interactive) {
       Failures.Clear();
       Step("render pipeline", RenderPipeline);
       Step("materials", Materials);
@@ -33,11 +36,32 @@ namespace PureFear.EditorTools {
         string report = "Setup is incomplete. Failed steps:\n\n" + string.Join("\n", Failures) +
           "\n\nOpen the Console, fix the reported issue, and run Set Up Everything again.";
         Debug.LogError("[Pure Fear] " + report);
-        EditorUtility.DisplayDialog("Pure Fear — setup incomplete", report, "OK");
+        if (interactive) EditorUtility.DisplayDialog("Pure Fear — setup incomplete", report, "OK");
+        else throw new Exception(report);
         return;
       }
-      EditorUtility.DisplayDialog("Pure Fear", "Setup successful.\n\nPress Play to test in the editor (with Quest Link for VR), or use Pure Fear > 2. Build APK for Quest.\n\nIf Unity asked to restart for the new Input System, say yes and run this again.", "OK");
+      if (interactive) EditorUtility.DisplayDialog("Pure Fear", "Setup successful.\n\nPress Play to test in the editor (with Quest Link for VR), or use Pure Fear > 2. Build APK for Quest.\n\nIf Unity asked to restart for the new Input System, say yes and run this again.", "OK");
+      else Debug.Log("[Pure Fear] CI setup completed successfully.");
     }
+
+    public static void BuildForCI() {
+      RunSetup(false);
+      if (EditorUserBuildSettings.activeBuildTarget != BuildTarget.Android)
+        throw new Exception("GameCI must invoke this method with the Android build target selected.");
+      var scenes = EditorBuildSettings.scenes.Where(x => x.enabled).Select(x => x.path).ToArray();
+      if (scenes.Length == 0) throw new Exception("No enabled Unity scenes were generated.");
+      Directory.CreateDirectory("build/Android");
+      var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions {
+        scenes = scenes,
+        locationPathName = "build/Android/PureFear.apk",
+        target = BuildTarget.Android,
+        options = BuildOptions.None
+      });
+      if (report.summary.result != UnityEditor.Build.Reporting.BuildResult.Succeeded)
+        throw new Exception("Quest APK build failed: " + report.summary.result + " (" + report.summary.totalErrors + " errors).");
+      Debug.Log("[Pure Fear] CI APK created: build/Android/PureFear.apk");
+    }
+
     static void Step(string name, Action a) {
       try { a(); Debug.Log("[Pure Fear] " + name + ": done"); }
       catch (Exception e) { Failures.Add(name + ": " + e.Message); Debug.LogError("[Pure Fear] " + name + " failed: " + e); }
