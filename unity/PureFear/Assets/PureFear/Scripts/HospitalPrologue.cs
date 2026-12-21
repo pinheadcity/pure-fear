@@ -254,7 +254,8 @@ namespace PureFear {
       yield return new WaitForSeconds(2.0f);
       g.Objective("YOU ARE DEAD.");
       Sfx.Play("breath1", g.rig.head.position, 0.3f, 0.8f, 1.5f, scene, true);
-      yield return new WaitForSeconds(2.5f);
+      yield return g.SayText("x_ps88", "PSALM 88:6", "Thou hast laid me in the lowest pit, in darkness, in the deeps.");
+      yield return new WaitForSeconds(1.5f);
       g.Objective("The lid is above you. Break out.");
       var lid = scene.Find("Coffin lid");
       int hits = 0;
