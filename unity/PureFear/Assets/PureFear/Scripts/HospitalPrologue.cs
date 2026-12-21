@@ -12,7 +12,11 @@ namespace PureFear {
     public override string Title => "THE LAST BREATH";
     public override string Sub => "The body fails. Something has come to collect what remains.";
     public override Vector3 Spawn(World w) => new Vector3(0, -0.55f, 0);
-    public override void Build(World w) => BuildHospital(w);
+    public override void Build(World w) {
+      PF.I.rig.canMove = false;
+      PF.I.rig.holdY = true;
+      BuildHospital(w);
+    }
 
     Transform scene;
     Material wall, floor, steel, sheet, monitor, creature, flesh, voidMat;
@@ -125,23 +129,37 @@ namespace PureFear {
       BuildCreature(new Vector3(1.75f, y + 0.1f, 9.0f));
     }
 
+    static GameObject ChildPart(Transform parent, PrimitiveType type, string name, Vector3 localPos,
+      Vector3 scale, Material mat) {
+      var o = GameObject.CreatePrimitive(type);
+      o.name = name;
+      o.transform.SetParent(parent, false);
+      o.transform.localPosition = localPos;
+      o.transform.localScale = scale;
+      var r = o.GetComponent<Renderer>();
+      if (r && mat) r.sharedMaterial = mat;
+      var c = o.GetComponent<Collider>();
+      if (c) UnityEngine.Object.Destroy(c);
+      return o;
+    }
+
     Transform BuildCreature(Vector3 p) {
       var root = new GameObject("The thing at the door").transform;
       root.SetParent(scene, true); root.position = p; root.rotation = Quaternion.Euler(0, 180, 0);
-      Part(root, PrimitiveType.Capsule, "Torso", new Vector3(0, 1.25f, 0), new Vector3(0.48f, 0.9f, 0.34f), creature);
-      Part(root, PrimitiveType.Sphere, "Head", new Vector3(0, 2.35f, 0), new Vector3(0.38f, 0.48f, 0.34f), creature);
-      Part(root, PrimitiveType.Sphere, "Open mouth", new Vector3(0, 2.22f, -0.29f), new Vector3(0.23f, 0.3f, 0.08f), voidMat);
+      ChildPart(root, PrimitiveType.Capsule, "Torso", new Vector3(0, 1.25f, 0), new Vector3(0.48f, 0.9f, 0.34f), creature);
+      ChildPart(root, PrimitiveType.Sphere, "Head", new Vector3(0, 2.35f, 0), new Vector3(0.38f, 0.48f, 0.34f), creature);
+      ChildPart(root, PrimitiveType.Sphere, "Open mouth", new Vector3(0, 2.22f, 0.29f), new Vector3(0.23f, 0.3f, 0.08f), voidMat);
       for (int i = 0; i < 6; i++) {
         float x = (i - 2.5f) * 0.055f;
-        Part(root, PrimitiveType.Cube, "Teeth", new Vector3(x, 2.12f + (i % 2) * 0.035f, -0.36f), new Vector3(0.035f, 0.09f, 0.035f), sheet);
+        ChildPart(root, PrimitiveType.Cube, "Teeth", new Vector3(x, 2.12f + (i % 2) * 0.035f, 0.36f), new Vector3(0.035f, 0.09f, 0.035f), sheet);
       }
       var eye = MakeMat(new Color(0.35f, 0.015f, 0.01f), 1.5f);
-      Part(root, PrimitiveType.Sphere, "Left eye", new Vector3(-0.13f, 2.42f, -0.29f), new Vector3(0.065f, 0.055f, 0.035f), eye);
-      Part(root, PrimitiveType.Sphere, "Right eye", new Vector3(0.13f, 2.42f, -0.29f), new Vector3(0.065f, 0.055f, 0.035f), eye);
-      Part(root, PrimitiveType.Capsule, "Left arm", new Vector3(-0.62f, 1.25f, -0.04f), new Vector3(0.14f, 0.86f, 0.14f), creature).transform.localRotation = Quaternion.Euler(0, 0, -18);
-      Part(root, PrimitiveType.Capsule, "Right arm", new Vector3(0.62f, 1.25f, -0.04f), new Vector3(0.14f, 0.86f, 0.14f), creature).transform.localRotation = Quaternion.Euler(0, 0, 18);
-      Part(root, PrimitiveType.Capsule, "Left leg", new Vector3(-0.22f, 0.35f, 0), new Vector3(0.18f, 0.55f, 0.18f), creature);
-      Part(root, PrimitiveType.Capsule, "Right leg", new Vector3(0.22f, 0.35f, 0), new Vector3(0.18f, 0.55f, 0.18f), creature);
+      ChildPart(root, PrimitiveType.Sphere, "Left eye", new Vector3(-0.13f, 2.42f, 0.29f), new Vector3(0.065f, 0.055f, 0.035f), eye);
+      ChildPart(root, PrimitiveType.Sphere, "Right eye", new Vector3(0.13f, 2.42f, 0.29f), new Vector3(0.065f, 0.055f, 0.035f), eye);
+      ChildPart(root, PrimitiveType.Capsule, "Left arm", new Vector3(-0.62f, 1.25f, -0.04f), new Vector3(0.14f, 0.86f, 0.14f), creature).transform.localRotation = Quaternion.Euler(0, 0, -18);
+      ChildPart(root, PrimitiveType.Capsule, "Right arm", new Vector3(0.62f, 1.25f, -0.04f), new Vector3(0.14f, 0.86f, 0.14f), creature).transform.localRotation = Quaternion.Euler(0, 0, 18);
+      ChildPart(root, PrimitiveType.Capsule, "Left leg", new Vector3(-0.22f, 0.35f, 0), new Vector3(0.18f, 0.55f, 0.18f), creature);
+      ChildPart(root, PrimitiveType.Capsule, "Right leg", new Vector3(0.22f, 0.35f, 0), new Vector3(0.18f, 0.55f, 0.18f), creature);
       return root;
     }
 
