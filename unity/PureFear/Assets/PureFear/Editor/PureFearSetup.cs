@@ -50,16 +50,19 @@ namespace PureFear.EditorTools {
         throw new Exception("GameCI must invoke this method with the Android build target selected.");
       var scenes = EditorBuildSettings.scenes.Where(x => x.enabled).Select(x => x.path).ToArray();
       if (scenes.Length == 0) throw new Exception("No enabled Unity scenes were generated.");
-      Directory.CreateDirectory("build/Android");
+      string projectRoot = Directory.GetParent(Application.dataPath).FullName;
+      string outputDir = Path.Combine(projectRoot, "build", "Android");
+      string outputPath = Path.Combine(outputDir, "PureFear.apk");
+      Directory.CreateDirectory(outputDir);
       var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions {
         scenes = scenes,
-        locationPathName = "build/Android/PureFear.apk",
+        locationPathName = outputPath,
         target = BuildTarget.Android,
         options = BuildOptions.None
       });
       if (report.summary.result != UnityEditor.Build.Reporting.BuildResult.Succeeded)
         throw new Exception("Quest APK build failed: " + report.summary.result + " (" + report.summary.totalErrors + " errors).");
-      Debug.Log("[Pure Fear] CI APK created: build/Android/PureFear.apk");
+      Debug.Log("[Pure Fear] CI APK created: " + outputPath);
     }
 
     static void Step(string name, Action a) {
