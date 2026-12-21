@@ -214,16 +214,16 @@ namespace PureFear {
       BuildSinDescent(w);
       g.rig.Teleport(new Vector3(0, -0.55f, 0), 0);
       g.rig.holdY = true;
-      g.rig.Fade(0, Color.black, true);
+      g.rig.Fade(PF.I.reducedMotion ? 0.45f : 0f, Color.black, true);
       g.Objective("THE SEVEN DEADLY SINS");
       yield return new WaitForSeconds(1.0f);
       // Accelerating descent through seven distinct rings; the world moves past the player, not random actors.
       float fall = 0;
-      float duration = 10.5f;
+      float duration = PF.I.reducedMotion ? 13f : 10.5f;
       while (fall < duration) {
         float dt = Time.deltaTime;
         fall += dt;
-        float speed = Mathf.Lerp(3.5f, 15f, fall / duration);
+        float speed = PF.I.reducedMotion ? Mathf.Lerp(1.8f, 6.5f, fall / duration) : Mathf.Lerp(3.5f, 15f, fall / duration);
         g.rig.transform.position += Vector3.down * speed * dt;
         if (Mathf.FloorToInt(fall / 1.5f) < Sins.Length) {
           int n = Mathf.Clamp(Mathf.FloorToInt(fall / 1.5f), 0, Sins.Length - 1);
