@@ -30,13 +30,13 @@ namespace PureFear.EditorTools {
       Step("scene", Scene);
       AssetDatabase.SaveAssets();
       if (Failures.Count > 0) {
-        string report = "Setup is incomplete. Failed steps:\\n\\n" + string.Join("\\n", Failures) +
-          "\\n\\nOpen the Console, fix the reported issue, and run Set Up Everything again.";
+        string report = "Setup is incomplete. Failed steps:\n\n" + string.Join("\n", Failures) +
+          "\n\nOpen the Console, fix the reported issue, and run Set Up Everything again.";
         Debug.LogError("[Pure Fear] " + report);
         EditorUtility.DisplayDialog("Pure Fear — setup incomplete", report, "OK");
         return;
       }
-      EditorUtility.DisplayDialog("Pure Fear", "Setup successful.\\n\\nPress Play to test in the editor (with Quest Link for VR), or use Pure Fear > 2. Build APK for Quest.\\n\\nIf Unity asked to restart for the new Input System, say yes and run this again.", "OK");
+      EditorUtility.DisplayDialog("Pure Fear", "Setup successful.\n\nPress Play to test in the editor (with Quest Link for VR), or use Pure Fear > 2. Build APK for Quest.\n\nIf Unity asked to restart for the new Input System, say yes and run this again.", "OK");
     }
     static void Step(string name, Action a) {
       try { a(); Debug.Log("[Pure Fear] " + name + ": done"); }
@@ -63,7 +63,7 @@ namespace PureFear.EditorTools {
         issues.Add("Authored for Unity 6000.0.32f1; current editor is " + Application.unityVersion + ".");
       string report = issues.Count == 0
         ? "Preflight passed. Required packages, source assets, runtime scripts, scene, and cast prefabs are present. This does not replace a Unity build or Quest device test."
-        : "Preflight found " + issues.Count + " issue(s):\\n\\n" + string.Join("\\n", issues);
+        : "Preflight found " + issues.Count + " issue(s):\n\n" + string.Join("\n", issues);
       Debug.Log("[Pure Fear] " + report);
       EditorUtility.DisplayDialog("Pure Fear — project verification", report, "OK");
     }
@@ -201,7 +201,7 @@ namespace PureFear.EditorTools {
       if (!File.Exists(SCENE)) missing.Add("Main scene is missing. Run Set Up Everything.");
       foreach (var id in CAST) if (!File.Exists(R + "/Cast/" + id.id + "_prefab.prefab")) missing.Add("Cast prefab missing: " + id.id);
       if (missing.Count > 0) {
-        EditorUtility.DisplayDialog("Pure Fear — cannot build", string.Join("\\n", missing), "OK");
+        EditorUtility.DisplayDialog("Pure Fear — cannot build", string.Join("\n", missing), "OK");
         return;
       }
       if (EditorUserBuildSettings.activeBuildTarget != BuildTarget.Android) EditorUserBuildSettings.SwitchActiveBuildTarget(BuildTargetGroup.Android, BuildTarget.Android);
