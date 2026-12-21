@@ -9,6 +9,7 @@ import { voice } from './cast.js';
 import { hellSky, terrain, rocks, plume, fire, particles, worms, chain, rnd, fbm2, ridged, wind, fireRoar, gnash, rumble } from './hell.js';
 import { textCanvas, canvasTex } from './textures.js';
 import { uvBox } from './engine.js';
+import { sinFall } from './sins.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const pick = a => a[(Math.random() * a.length) | 0];
@@ -226,6 +227,8 @@ const prologue = {
       await c.sleep(5);
       a.flatline(false); mon.off = true; mon.glow.intensity = 0; a.silence(4); e.setFade(1, 0x000000, 0.8);
       await c.sleep(4);
+      // you fall: through the seven deadly sins, all the way down, until the ground
+      await sinFall(c);
       // in the black, before you see anything: earth landing on wood
       c.sfx('thud5', undefined, undefined, undefined, { vol: 0.5, rate: 0.55 }); await c.sleep(2.2); c.sfx('thud2', undefined, undefined, undefined, { vol: 0.6, rate: 0.5 }); await c.sleep(2);
 
