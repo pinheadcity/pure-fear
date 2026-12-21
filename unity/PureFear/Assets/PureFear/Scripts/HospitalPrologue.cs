@@ -298,8 +298,19 @@ namespace PureFear {
       g.rig.holdY = false;
     }
 
+    static void ClearSky(World w) {
+      for (int i = w.root.childCount - 1; i >= 0; i--) {
+        var child = w.root.GetChild(i);
+        if (child.name != "Sky") continue;
+        var renderer = child.GetComponent<Renderer>();
+        if (renderer && renderer.sharedMaterial) UnityEngine.Object.Destroy(renderer.sharedMaterial);
+        UnityEngine.Object.Destroy(child.gameObject);
+      }
+    }
+
     void BuildSinDescent(World w) {
       UnityEngine.Object.Destroy(scene.gameObject);
+      ClearSky(w);
       NewSceneRoot(w, "Seven Deadly Sins Descent");
       voidMat = MakeMat(new Color(0.004f, 0.002f, 0.006f));
       for (int i = 0; i < Sins.Length; i++) {
@@ -415,6 +426,7 @@ namespace PureFear {
 
     void BuildCoffin(World w) {
       UnityEngine.Object.Destroy(scene.gameObject);
+      ClearSky(w);
       NewSceneRoot(w, "Burial Coffin");
       var wood = MakeMat(new Color(0.075f, 0.045f, 0.03f));
       var edge = MakeMat(new Color(0.18f, 0.11f, 0.07f));
