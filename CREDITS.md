@@ -43,3 +43,6 @@ Split, trimmed and re-encoded to mono Ogg Vorbis.
 
 ## Code
 three.js (MIT) via CDN import map.
+
+## Hands
+- VR hands: "generic-hand" models from WebXR Input Profiles (https://github.com/immersive-web/webxr-input-profiles), MIT License, Copyright (c) 2019 Amazon. Re-skinned and posed in code.

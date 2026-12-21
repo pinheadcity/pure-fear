@@ -1,5 +1,6 @@
 // XR controllers + desktop fallback. Exposes a unified per-frame state.
 import * as THREE from 'three';
+import { Hands } from './hands.js';
 
 const BTN = { trigger: 0, squeeze: 1, stick: 3, a: 4, b: 5 };
 
@@ -16,13 +17,16 @@ export class Input {
     this.locked = false;
     this.onPauseRequest = null;
     const r = engine.renderer;
+    // real hands in place of the controllers (the plain stand-in stays until they have loaded, or if they fail)
+    this.kit = new Hands(); this.kit.load().then(() => { for (const c of this.ctl) this._fitHand(c); });
+    this.ctl = [];
     for (let i = 0; i < 2; i++) {
       const ray = r.xr.getController(i), grip = r.xr.getControllerGrip(i);
       engine.rig.add(ray, grip);
-      const c = { ray, grip, gp: null, side: null, model: this._model(), line: this._line() };
-      grip.add(c.model); ray.add(c.line);
-      ray.addEventListener('connected', ev => { c.gp = ev.data.gamepad; c.side = ev.data.handedness; this.hands[c.side] = c; c.line.visible = true; c.model.visible = true; });
-      ray.addEventListener('disconnected', () => { if (c.side) this.hands[c.side] = null; c.gp = null; c.line.visible = false; c.model.visible = false; });
+      const c = { ray, grip, gp: null, side: null, model: this._model(), line: this._line(), hand: null };
+      grip.add(c.model); ray.add(c.line); this.ctl.push(c);
+      ray.addEventListener('connected', ev => { c.gp = ev.data.gamepad; c.side = ev.data.handedness; this.hands[c.side] = c; c.line.visible = true; c.model.visible = true; this._fitHand(c); });
+      ray.addEventListener('disconnected', () => { if (c.side) this.hands[c.side] = null; c.gp = null; c.line.visible = false; c.model.visible = false; if (c.hand) c.hand.root.visible = false; });
       c.line.visible = false; c.model.visible = false;
     }
     // desktop virtual hands
@@ -50,6 +54,14 @@ export class Input {
     m.position.z = 0.03; g.add(m);
     const tip = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.02, 0.01), new THREE.MeshBasicMaterial({ color: 0x334455 }));
     tip.position.z = -0.045; g.add(tip); return g;
+  }
+  // swap the stand-in for a real hand of the right side (left/right can change between sessions)
+  _fitHand(c) {
+    if (!this.kit.ready || !c.side || (c.side !== 'left' && c.side !== 'right')) return;
+    if (c.hand && c.handSide === c.side) { c.hand.root.visible = c.model.parent ? true : c.hand.root.visible; c.model.visible = false; c.hand.root.visible = true; return; }
+    if (c.hand) c.hand.root.removeFromParent();
+    c.hand = this.kit.make(c.side); c.handSide = c.side; if (!c.hand) return;
+    c.grip.add(c.hand.root); c.model.visible = false; c.hand.root.visible = true;
   }
   _line() {
     const geo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 0, -1)]);
@@ -88,6 +100,7 @@ export class Input {
       this.gripHold = both ? this.gripHold + dt : 0;
       if (this.gripHold >= 2) { s.pause = true; this.gripHold = -999; }
       this.squeezeL = bt(L, BTN.squeeze); this.squeezeR = bt(R, BTN.squeeze);
+      for (const c of this.ctl) if (c.hand && c.gp) { this.kit.update(c.hand, c.gp, dt); if (c.model.visible) c.model.visible = false; }
     } else {
       const k = this.keys;
       s.mx = (k.has('KeyD') ? 1 : 0) - (k.has('KeyA') ? 1 : 0);
