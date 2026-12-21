@@ -5,14 +5,14 @@ using UnityEngine;
 namespace PureFear {
   // PURE FEAR: hell as Scripture describes it. The one component in the scene; everything else is built at runtime.
   public class PF : MonoBehaviour {
-    public static PF I; public Rig rig; public bool paused, smoothTurn, seated; public string ending; public Ember ember; public Dread dread; public int checkpoint;
+    public static PF I; public Rig rig; public bool paused, smoothTurn, seated, reducedMotion; public string ending; public Ember ember; public Dread dread; public int checkpoint;
     Panel panel; Captions captions; Runner runner; World world; Chapter chapter; int index = -1; float depthStart; Coroutine run; bool busy;
     Chapter Make(int depth) => Depths.Make(depth);   // index is the depth, 1..66
     float playTime; float saveT;
 
     void Awake() {
       I = this; Application.targetFrameRate = 90; QualitySettings.vSyncCount = 0;
-      smoothTurn = PlayerPrefs.GetInt("pf.smooth", 0) == 1; seated = PlayerPrefs.GetInt("pf.seated", 0) == 1; Sfx.Volume = PlayerPrefs.GetFloat("pf.vol", 1);
+      smoothTurn = PlayerPrefs.GetInt("pf.smooth", 0) == 1; seated = PlayerPrefs.GetInt("pf.seated", 0) == 1; reducedMotion = PlayerPrefs.GetInt("pf.reducedMotion", 0) == 1; Sfx.Volume = PlayerPrefs.GetFloat("pf.vol", 1);
       rig = Rig.Build(); panel = new Panel(); captions = new Captions(); dread = Dread.Make(transform);
     }
     void Start() { StartCoroutine(Boot()); }
@@ -63,6 +63,7 @@ namespace PureFear {
       panel.Show("OPTIONS", null, new List<MenuItem> {
         new MenuItem(() => "TURN: " + (smoothTurn ? "SMOOTH" : "SNAP"), () => { smoothTurn = !smoothTurn; PlayerPrefs.SetInt("pf.smooth", smoothTurn ? 1 : 0); }),
         new MenuItem(() => "SEATED: " + (seated ? "ON" : "OFF"), () => { seated = !seated; PlayerPrefs.SetInt("pf.seated", seated ? 1 : 0); }),
+        new MenuItem(() => "FALL MOTION: " + (reducedMotion ? "REDUCED" : "FULL"), () => { reducedMotion = !reducedMotion; PlayerPrefs.SetInt("pf.reducedMotion", reducedMotion ? 1 : 0); }),
         new MenuItem(() => "VOLUME: " + Mathf.RoundToInt(Sfx.Volume * 100) + "%", () => { Sfx.Volume = Sfx.Volume >= 1 ? 0.25f : Sfx.Volume + 0.25f; AudioListener.volume = Sfx.Volume; PlayerPrefs.SetFloat("pf.vol", Sfx.Volume); }),
         new MenuItem("BACK", () => back()) });
     }
