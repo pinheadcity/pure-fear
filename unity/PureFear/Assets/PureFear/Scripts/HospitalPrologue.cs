@@ -11,7 +11,7 @@ namespace PureFear {
   public sealed class HospitalPrologue : Chapter {
     public override string Title => "THE LAST BREATH";
     public override string Sub => "The body fails. Something has come to collect what remains.";
-    public override Vector3 Spawn(World w) => new Vector3(0, -0.55f, 0);
+    public override Vector3 Spawn(World w) => new Vector3(0, -0.55f, -1.35f);
     public override void Build(World w) {
       PF.I.rig.canMove = false;
       PF.I.rig.holdY = true;
@@ -210,7 +210,7 @@ namespace PureFear {
         monster.rotation = Quaternion.Euler(28, 180, 0);
         Sfx.Play("c_scream1", g.rig.head.position, 0.5f, 0.72f, 2, scene, true);
         yield return new WaitForSeconds(0.65f);
-        monster.position = new Vector3(0, monster.position.y + 0.2f, 1.5f);
+        monster.position = new Vector3(0, monster.position.y + 0.2f, 0.0f);
         monster.rotation = Quaternion.Euler(40, 180, 0);
         Sfx.Play("c_eat1", g.rig.head.position, 0.9f, 0.72f, 2, scene, true);
         yield return new WaitForSeconds(0.8f);
